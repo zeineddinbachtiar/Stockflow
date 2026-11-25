@@ -1,10 +1,10 @@
 # StockFlow
 
-**Inventory & Order Management REST API**
+**Inventory & Order Management Application**
 
-StockFlow is a RESTful API for managing product catalogs, warehouses, customers, inventory balances, stock movements, and sales orders. It provides JWT-based authentication, role-based access control, transactional stock operations, and interactive API documentation.
+StockFlow is a full-stack inventory and order management application. It provides a REST API and a React-based frontend for managing products, categories, warehouses, customers, inventory balances, stock movements, and sales orders.
 
-Built with Node.js, TypeScript, Express 5, and PostgreSQL.
+The backend uses transactional stock operations, PostgreSQL persistence, JWT authentication, and role-based access control. The frontend provides operational interfaces for inventory management, master data, and order workflows.
 
 ## Features
 
@@ -21,15 +21,18 @@ Built with Node.js, TypeScript, Express 5, and PostgreSQL.
 - Request ID and structured JSON logging.
 - CORS allowlist, security headers, and authentication rate limiting.
 - OpenAPI 3.1 documentation with interactive Scalar UI.
+- React frontend with operational pages and dialogs.
 - Docker and Docker Compose support.
-- Automated integration tests with PostgreSQL.
+- Backend integration tests with PostgreSQL.
+- Frontend tests using Vitest, Testing Library, and MSW.
+- A Playwright full-stack E2E smoke workflow.
 
 ## Tech Stack
 
 | Component         | Technology                      |
 | ----------------- | ------------------------------- |
 | Runtime           | Node.js 22+                     |
-| Language          | TypeScript                      |
+| Backend language  | TypeScript                      |
 | Backend framework | Express 5                       |
 | Database          | PostgreSQL 18                   |
 | Database driver   | node-postgres (`pg`)            |
@@ -37,7 +40,13 @@ Built with Node.js, TypeScript, Express 5, and PostgreSQL.
 | Authentication    | JWT                             |
 | Password hashing  | bcryptjs                        |
 | API documentation | OpenAPI 3.1 / Scalar            |
-| Testing           | Node.js Test Runner / Supertest |
+| Frontend          | React 19 / TypeScript           |
+| Frontend tooling  | Vite                            |
+| Data fetching     | TanStack Query                  |
+| Styling           | Tailwind CSS                    |
+| Backend testing   | Node.js Test Runner / Supertest |
+| Frontend testing  | Vitest / Testing Library / MSW  |
+| Browser testing   | Playwright                      |
 | Code quality      | ESLint / Prettier               |
 | Containerization  | Docker / Docker Compose         |
 | CI                | GitHub Actions                  |
@@ -54,6 +63,8 @@ StockFlow uses a layered backend architecture:
 - **Middlewares** — handle authentication, authorization, rate limiting, request logging, and errors.
 - **Configuration** — manage environment variables and PostgreSQL connections.
 
+The frontend is organized around operational pages, feature-specific API modules, shared UI components, authentication context, and React Query for server-state management.
+
 ## User Roles
 
 StockFlow supports three application roles:
@@ -64,9 +75,17 @@ StockFlow supports three application roles:
 | `WAREHOUSE_STAFF` | Warehouse operations, stock management, and order fulfillment.   |
 | `SALES_STAFF`     | Customer management and sales order operations.                  |
 
-Public registration always creates a `SALES_STAFF` account. Clients cannot assign their own role.
+Public registration currently creates a `SALES_STAFF` account. Clients cannot assign their own role.
 
-Authorization uses the latest role stored in the database, rather than relying exclusively on the role contained in an existing JWT.
+Authorization uses the latest role stored in the database rather than relying exclusively on the role contained in an existing JWT.
+
+Current access-model limitations:
+
+- Customer records are not partitioned by individual sales-user ownership. Authorized sales users can access shared customer records.
+- A complete administrator-facing user-management API for role changes and account deactivation is not yet available.
+- An invitation-only registration workflow is not currently implemented.
+
+These limitations should be considered when deploying StockFlow for an organization with separate sales teams or controlled user onboarding.
 
 ## Business Rules
 
@@ -77,6 +96,7 @@ Authorization uses the latest role stored in the database, rather than relying e
 - Stock operations are performed transactionally.
 - Concurrent stock issues are protected against overselling.
 - Successful stock operations generate stock movement records.
+- Inventory changes and their corresponding stock movement records are committed atomically.
 
 ### Orders
 
@@ -88,16 +108,19 @@ Orders support three states:
 
 Business rules:
 
-- Creating a draft order does not change inventory.
+- Creating a draft order does not reserve or deduct inventory.
 - Order confirmation deducts inventory atomically.
 - Cancelling a confirmed order restores the deducted inventory.
 - Cancelled orders cannot be updated or cancelled again.
 - Sales staff can only access their own orders.
 - The server determines item pricing; clients cannot submit their own trusted unit prices.
+- The server stores the item price in the order when the draft is created or updated. Confirmation uses the stored order-item price rather than automatically recalculating it from the current product price.
 
 ### Stock Movement History
 
 Stock movements are append-only audit records. Successful receipts, issues, adjustments, and order-related stock operations are recorded in the movement history.
+
+Historical stock movement records are not intended to be edited or deleted through ordinary application operations.
 
 ### Pagination
 
@@ -112,7 +135,9 @@ Resource IDs use PostgreSQL BIGINT values and are serialized as strings in API r
 
 ## Quick Start — Docker
 
-Docker Compose is the recommended way to run StockFlow locally.
+Docker Compose is the recommended way to run the backend API and PostgreSQL locally.
+
+The React frontend is run separately using Vite during local development.
 
 ### Requirements
 
@@ -170,10 +195,9 @@ docker compose config --quiet
 docker compose up --build -d
 ```
 
-For a new PostgreSQL volume, the initialization script applies every migration
-in version order. Existing volumes are not changed by Docker initialization.
-After adding a migration or upgrading an existing database, run the migration
-command explicitly:
+For a new PostgreSQL volume, the initialization script applies every migration in version order. Existing volumes are not changed by Docker initialization.
+
+After adding a migration or upgrading an existing database, run the migration command explicitly:
 
 ```bash
 docker compose --profile tools run --rm migrate
@@ -209,52 +233,6 @@ Demo account emails:
 
 Passwords are provided through environment variables and are not stored in this documentation.
 
-## API Documentation
-
-StockFlow provides interactive API documentation powered by Scalar.
-
-| Resource                      | URL                                       |
-| ----------------------------- | ----------------------------------------- |
-| Interactive API documentation | http://localhost:3000/api/v1/docs         |
-| OpenAPI JSON                  | http://localhost:3000/api/v1/openapi.json |
-| Liveness check                | http://localhost:3000/api/v1/health       |
-| Readiness check               | http://localhost:3000/api/v1/ready        |
-
-The OpenAPI specification documents the available endpoints, authentication requirements, request parameters, request bodies, response schemas, and error responses.
-
-### Authentication
-
-StockFlow uses JWT Bearer access tokens.
-
-1. Log in through `POST /api/v1/auth/login`.
-2. Obtain the returned access token.
-3. Authorize requests using:
-
-```http
-Authorization: Bearer <access-token>
-```
-
-Access tokens have a 15-minute lifetime.
-
-## API Modules
-
-The API is organized into the following resource groups:
-
-| Module          | Base path                 | Description                       |
-| --------------- | ------------------------- | --------------------------------- |
-| Health          | `/api/v1/health`          | Application liveness              |
-| Readiness       | `/api/v1/ready`           | Database readiness                |
-| Authentication  | `/api/v1/auth`            | Registration and login            |
-| Categories      | `/api/v1/categories`      | Category management               |
-| Products        | `/api/v1/products`        | Product management                |
-| Warehouses      | `/api/v1/warehouses`      | Warehouse management              |
-| Customers       | `/api/v1/customers`       | Customer management               |
-| Inventory       | `/api/v1/inventory`       | Inventory balances and operations |
-| Stock Movements | `/api/v1/stock-movements` | Stock movement audit history      |
-| Orders          | `/api/v1/orders`          | Sales order management            |
-
-For complete route details, request and response schemas, and interactive API testing, see the Scalar documentation.
-
 ## Local Development Setup
 
 ### Requirements
@@ -263,23 +241,34 @@ For complete route details, request and response schemas, and interactive API te
 - PostgreSQL 18
 - npm
 
-### 1. Install dependencies
+### 1. Install backend dependencies
+
+From the repository root:
 
 ```bash
 npm ci
 ```
 
-### 2. Configure environment variables
+### 2. Configure backend environment variables
 
 Create `.env` from `.env.example` and configure the local PostgreSQL connection, JWT secret, CORS origins, and seed passwords.
 
-For local development, configure `DB_HOST` as `localhost` and `DB_PORT` as your PostgreSQL port.
+For local development, configure:
 
-### 3. Prepare or upgrade the database
+```env
+NODE_ENV=development
+PORT=3000
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=stockflow_db
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
+```
 
-Create the application role and development database using a PostgreSQL
-administrator account. The application database user should not be a
-superuser.
+Configure the remaining database credentials and required secrets using `.env.example` as the reference.
+
+### 3. Prepare or upgrade the development database
+
+Create the application role and development database using a PostgreSQL administrator account. The application database user should not be a superuser.
 
 Apply all pending migrations explicitly:
 
@@ -287,11 +276,9 @@ Apply all pending migrations explicitly:
 npm run db:migrate
 ```
 
-The runner applies all migrations on an empty database, applies only version
-002 when version 001 is recorded, and makes no schema changes when version 002
-is already recorded. It does not erase existing data. A populated database
-without migration history is refused for manual inspection rather than guessed.
-The API never runs migrations automatically at startup.
+The runner applies all migrations on an empty database, applies only version 002 when version 001 is recorded, and makes no schema changes when version 002 is already recorded.
+
+It does not erase existing data. A populated database without migration history is refused for manual inspection rather than guessed. The API never runs migrations automatically at startup.
 
 ### 4. Seed demo data
 
@@ -299,7 +286,9 @@ The API never runs migrations automatically at startup.
 npm run seed
 ```
 
-### 5. Start development server
+### 5. Start the backend API
+
+From the repository root:
 
 ```bash
 npm run dev
@@ -311,9 +300,163 @@ The API will be available at:
 http://localhost:3000
 ```
 
+### 6. Install frontend dependencies
+
+Open another terminal:
+
+```powershell
+cd frontend
+npm ci
+```
+
+### 7. Configure the frontend API URL
+
+Copy the frontend environment example:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+The default configuration is:
+
+```env
+VITE_API_BASE_URL=http://localhost:3000/api/v1
+```
+
+Adjust the URL if the backend uses a different host or port.
+
+The backend CORS configuration must allow the frontend origin, normally:
+
+```env
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
+```
+
+### 8. Start the frontend
+
+From the `frontend` directory:
+
+```bash
+npm run dev
+```
+
+The frontend will be available at:
+
+```text
+http://localhost:5173
+```
+
+The backend API and frontend must both be running when using the application.
+
+## API Documentation
+
+StockFlow provides interactive API documentation powered by Scalar.
+
+| Resource                      | URL                                       |
+| ----------------------------- | ----------------------------------------- |
+| Interactive API documentation | http://localhost:3000/api/v1/docs         |
+| OpenAPI JSON                  | http://localhost:3000/api/v1/openapi.json |
+| Liveness check                | http://localhost:3000/api/v1/health       |
+| Readiness check               | http://localhost:3000/api/v1/ready        |
+
+The OpenAPI specification documents available endpoints, authentication requirements, request parameters, request bodies, response schemas, and error responses.
+
+### Authentication
+
+StockFlow uses JWT Bearer access tokens and database-backed refresh sessions.
+
+#### Login
+
+Send a request to:
+
+```http
+POST /api/v1/auth/login
+Content-Type: application/json
+```
+
+The response includes:
+
+- `accessToken`
+- `refreshToken`
+- `tokenType`
+- `expiresIn`
+- `user`
+
+Access tokens have a 15-minute lifetime.
+
+Authorize protected requests using:
+
+```http
+Authorization: Bearer <access-token>
+```
+
+#### Refresh session
+
+Send the existing refresh token:
+
+```http
+POST /api/v1/auth/refresh
+Content-Type: application/json
+```
+
+```json
+{
+  "refreshToken": "<refresh-token>"
+}
+```
+
+A successful refresh rotates the refresh token and returns a new authentication result.
+
+Refresh tokens are stored as hashes in PostgreSQL rather than as plaintext values.
+
+The current refresh-session expiration is a 30-day idle window that is extended after a successful refresh. An absolute maximum session lifetime and refresh-token reuse-family revocation are not currently implemented.
+
+#### Logout
+
+Revoke the current session by submitting its refresh token:
+
+```http
+POST /api/v1/auth/logout
+Content-Type: application/json
+```
+
+```json
+{
+  "refreshToken": "<refresh-token>"
+}
+```
+
+Logout is idempotent. Unknown or already-revoked refresh tokens do not reveal whether a session previously existed.
+
+The frontend currently stores authentication data in `sessionStorage`. Because browser JavaScript can access this storage, preventing cross-site scripting vulnerabilities remains important.
+
+## API Modules
+
+The API is organized into the following resource groups:
+
+| Module          | Base path                 | Description                              |
+| --------------- | ------------------------- | ---------------------------------------- |
+| Health          | `/api/v1/health`          | Application liveness                     |
+| Readiness       | `/api/v1/ready`           | Database readiness                       |
+| Authentication  | `/api/v1/auth`            | Registration, login, refresh, and logout |
+| Categories      | `/api/v1/categories`      | Category management                      |
+| Products        | `/api/v1/products`        | Product management                       |
+| Warehouses      | `/api/v1/warehouses`      | Warehouse management                     |
+| Customers       | `/api/v1/customers`       | Customer management                      |
+| Inventory       | `/api/v1/inventory`       | Inventory balances and operations        |
+| Stock Movements | `/api/v1/stock-movements` | Stock movement audit history             |
+| Orders          | `/api/v1/orders`          | Sales order management                   |
+
+For complete route details, request and response schemas, and interactive API testing, see the Scalar documentation.
+
 ## Testing
 
-StockFlow uses the built-in Node.js Test Runner and Supertest for automated integration testing.
+StockFlow has separate backend integration tests, frontend tests, and a focused browser-based E2E workflow.
+
+A passing targeted test does not imply that every backend, frontend, and browser workflow has been tested.
+
+### Backend Integration Tests
+
+The backend uses the built-in Node.js Test Runner and Supertest.
 
 Tests run against a dedicated PostgreSQL database named:
 
@@ -323,61 +466,117 @@ stockflow_test_db
 
 The test database must exist before running the test suite, with the configured application database credentials.
 
-The `pretest` script automatically runs the test database bootstrap before executing tests. It verifies the database schema and prepares test fixtures.
+The `pretest` script automatically runs the test database bootstrap before executing integration tests. It verifies the database schema, applies pending migrations, and prepares test fixtures.
 
-### Run integration tests
+Run integration tests:
 
 ```bash
 npm test
 ```
 
-### Run test TypeScript checks
+Prepare or verify the test database separately:
+
+```bash
+npm run test:db:setup
+```
+
+### Frontend Tests
+
+The frontend uses Vitest, Testing Library, and MSW.
+
+From the frontend directory:
+
+```bash
+npm test
+```
+
+Run tests with coverage:
+
+```bash
+npm run test:coverage
+```
+
+Coverage output is generated locally by Vitest. Coverage thresholds are not currently enforced as a CI acceptance gate.
+
+### Full-stack Browser E2E Test
+
+StockFlow includes a Playwright smoke workflow that exercises the application through a real browser, backend API, and PostgreSQL test database.
+
+Install the Chromium browser used by Playwright:
+
+```bash
+npx playwright install chromium
+```
+
+The E2E runner requires the following environment variables in the repository-root `.env`:
+
+- `DB_USER`
+- `DB_PASSWORD`
+- `JWT_SECRET`
+- `SEED_ADMIN_PASSWORD`
+- `SEED_WAREHOUSE_PASSWORD`
+- `SEED_SALES_PASSWORD`
+
+`DB_HOST` and `DB_PORT` can be configured for the local PostgreSQL instance. Their defaults are `localhost` and `5432`.
+
+The `stockflow_test_db` database must already exist and the application database user must have permission to create and remove its own temporary schema.
+
+Run the E2E workflow from the repository root:
+
+```bash
+npm run test:e2e -- --workers=1
+```
+
+The runner:
+
+- Rejects production execution.
+- Uses the dedicated `stockflow_test_db` database.
+- Generates a unique schema for each run.
+- Applies migrations and prepares isolated demo data.
+- Starts the API and Vite frontend on ports `3301` and `5181`.
+- Runs Playwright against the real browser UI and API.
+- Removes only the schema created by the current run after process cleanup is confirmed.
+- Preserves the historical `public` schema and its existing test fixtures.
+
+The E2E runner includes Windows Job Object process containment and a POSIX process-group shutdown path. Browser traces are retained when a Playwright test fails and can be inspected from the `test-results` output directory.
+
+**Current E2E coverage:** one ADMIN workflow that creates a draft order, confirms it, verifies stock deduction, cancels the order, and verifies stock restoration and corresponding stock movement records.
+
+The current workflow does not establish a complete Sales/Warehouse role-based E2E matrix.
+
+The E2E workflow has passed local Windows validation, but Playwright E2E execution is not yet part of the GitHub Actions CI workflow.
+
+### TypeScript, Lint, Formatting, and Build
+
+From the repository root:
 
 ```bash
 npm run test:typecheck
-```
-
-### Run application TypeScript checks
-
-```bash
 npm run typecheck
-```
-
-### Run ESLint
-
-```bash
 npm run lint
-```
-
-### Check formatting
-
-```bash
 npm run format:check
-```
-
-### Build the application
-
-```bash
 npm run build
 ```
 
-### Run production server
+From the frontend directory:
 
 ```bash
-npm start
+npm run lint
+npm run build
 ```
 
-## Available npm Scripts
+## Available Backend npm Scripts
 
 | Command                  | Description                                       |
 | ------------------------ | ------------------------------------------------- |
-| `npm run dev`            | Start development server with watch mode          |
-| `npm run build`          | Compile TypeScript                                |
+| `npm run dev`            | Start backend development server with watch mode  |
+| `npm run build`          | Compile backend TypeScript                        |
 | `npm start`              | Start compiled production application             |
 | `npm run seed`           | Seed demo data                                    |
 | `npm run db:migrate`     | Apply pending database migrations explicitly      |
 | `npm test`               | Bootstrap test database and run integration tests |
-| `npm run test:db:setup`  | Prepare isolated test database                    |
+| `npm run test:db:setup`  | Prepare or verify isolated test database          |
+| `npm run test:e2e`       | Run the Playwright full-stack E2E workflow        |
 | `npm run typecheck`      | Check application TypeScript                      |
 | `npm run test:typecheck` | Check test TypeScript                             |
 | `npm run lint`           | Run ESLint                                        |
@@ -385,26 +584,52 @@ npm start
 | `npm run format`         | Format project files with Prettier                |
 | `npm run format:check`   | Verify Prettier formatting                        |
 
+## Available Frontend npm Scripts
+
+Run these commands from the `frontend` directory.
+
+| Command                 | Description                           |
+| ----------------------- | ------------------------------------- |
+| `npm run dev`           | Start Vite development server         |
+| `npm run build`         | Type-check and build the frontend     |
+| `npm run preview`       | Preview the production frontend build |
+| `npm test`              | Run frontend tests with Vitest        |
+| `npm run test:watch`    | Run Vitest in watch mode              |
+| `npm run test:coverage` | Run Vitest with coverage reporting    |
+| `npm run lint`          | Run frontend ESLint                   |
+
 ## Security
 
 Security controls implemented in StockFlow include:
 
 - JWT Bearer authentication using HS256.
 - Database-backed role authorization.
-- Password hashing.
+- Password hashing with bcryptjs.
 - CORS origin allowlist.
 - Helmet security headers.
 - Login rate limiting: 10 requests per IP per 15 minutes.
 - Registration rate limiting: 5 requests per IP per hour.
+- Refresh token hashing and rotation.
+- Persistent authentication sessions with revocation.
 - Explicit trusted reverse-proxy hop configuration.
 - Centralized error handling.
 - Request IDs and structured logging.
 - Restricted PostgreSQL application user.
 - Non-root Docker runtime.
 
-The default rate limiter uses an in-memory store. A shared store such as Redis is required for consistent rate limiting across multiple application instances.
+Current security and operational limitations include:
 
-Production deployments must configure HTTPS, secure secret management, correct reverse-proxy settings, and actual frontend origins.
+- Public registration is enabled and creates `SALES_STAFF` accounts.
+- Customer records do not have per-sales-user ownership restrictions.
+- No complete administrator-facing user-management API is available.
+- Refresh tokens are rotated, but reuse detection that revokes the active session family is not implemented.
+- Refresh sessions have a sliding 30-day idle expiration, without a separate absolute maximum lifetime.
+- Browser authentication data is stored in JavaScript-accessible `sessionStorage`.
+- The default rate limiter uses an in-memory store. A shared store such as Redis is required for consistent rate limiting across multiple application instances.
+
+These limitations should be reviewed before using StockFlow in an organization with strict user isolation, centralized account administration, or extended session-security requirements.
+
+Production deployments must configure HTTPS, secure secret management, correct reverse-proxy settings, actual frontend origins, and an appropriate user onboarding policy.
 
 ## Docker Operations
 
@@ -432,18 +657,19 @@ docker compose down
 docker compose down -v
 ```
 
-This is not a migration or upgrade step. Never use it to apply schema changes;
-use `npm run db:migrate` locally or the explicit Compose migration service.
-Use `docker compose down -v` only when intentionally deleting the local
-development database and all data stored in its volume.
+This is not a migration or upgrade step. Never use it to apply schema changes; use `npm run db:migrate` locally or the explicit Compose migration service.
+
+Use `docker compose down -v` only when intentionally deleting the local development database and all data stored in its volume.
 
 Additional Docker instructions are available in [DOCKER.md](DOCKER.md).
 
 ## Continuous Integration
 
-StockFlow uses GitHub Actions to automatically validate changes on pushes and pull requests targeting `main`.
+StockFlow uses GitHub Actions to validate changes on pushes and pull requests targeting `main`.
 
-The CI workflow includes:
+The current workflow includes two quality jobs.
+
+### Backend and Docker Job
 
 - Dependency installation.
 - PostgreSQL test service initialization.
@@ -451,16 +677,25 @@ The CI workflow includes:
 - Prettier format checks.
 - Application and test TypeScript checks.
 - Application build.
-- Production dependency security audit.
-- Integration tests.
+- Production dependency security audit using `npm audit --omit=dev`.
+- Backend integration tests.
 - Docker Compose configuration validation.
 - Docker image build.
+
+### Frontend Quality Job
+
+- Frontend dependency installation.
+- Frontend ESLint.
+- Vitest tests with coverage reporting.
+- Frontend production build.
 
 Workflow definition:
 
 ```text
 .github/workflows/ci.yml
 ```
+
+**CI limitation:** The current workflow does not install Playwright browsers or execute the full-stack browser E2E workflow. E2E validation is currently a separate local test procedure.
 
 ## Project Structure
 
@@ -474,8 +709,30 @@ Stockflow/
 ├── docker/
 │   └── postgres/
 │       └── init/
+├── docs/
+│   ├── DECISIONS.md
+│   ├── KNOWN_ISSUES.md
+│   ├── PROJECT_STATUS.md
+│   ├── ROADMAP.md
+│   └── VALIDATION_LOG.md
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── features/
+│   │   ├── lib/
+│   │   ├── pages/
+│   │   └── test/
+│   ├── package.json
+│   └── vite.config.ts
 ├── scripts/
-│   └── setup-test-db.mjs
+│   ├── migrate.mjs
+│   ├── migration-runner.mjs
+│   ├── process-tree.mjs
+│   ├── run-e2e.mjs
+│   ├── setup-test-db.mjs
+│   ├── windows-job-host.ps1
+│   └── windows-job-native.cs
 ├── src/
 │   ├── config/
 │   ├── controllers/
@@ -493,6 +750,7 @@ Stockflow/
 │   ├── app.ts
 │   └── server.ts
 ├── tests/
+│   ├── e2e/
 │   ├── integration/
 │   └── setup/
 ├── .dockerignore
@@ -500,14 +758,30 @@ Stockflow/
 ├── compose.yaml
 ├── Dockerfile
 ├── package.json
+├── playwright.config.ts
+├── tsconfig.e2e.json
 └── README.md
 ```
 
 ## Project Status
 
-StockFlow has completed its core API implementation, automated integration testing, security hardening, production reliability improvements, OpenAPI documentation, Docker containerization, and GitHub Actions CI pipeline.
+StockFlow has an established backend API, React frontend, relational database schema, authentication and authorization, inventory and order workflows, automated backend/frontend tests, Docker configuration, and GitHub Actions quality checks.
 
-The project is intended as a backend engineering portfolio project demonstrating REST API development, relational database design, authentication and authorization, inventory transaction handling, automated testing, and containerized deployment.
+The project has also passed a local full-stack ADMIN order lifecycle E2E smoke workflow using a real browser, API, and PostgreSQL database.
+
+The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is not yet included in CI.
+
+Outstanding work includes master-data lifecycle consistency, modal accessibility, stale-data error feedback, user access governance, refresh-session hardening, frontend maintainability, documentation cleanup, and final CI/release readiness.
+
+Project progress and evidence are tracked in:
+
+- [Project Status](docs/PROJECT_STATUS.md)
+- [Phase 7 Roadmap](docs/ROADMAP.md)
+- [Known Issues](docs/KNOWN_ISSUES.md)
+- [Validation Log](docs/VALIDATION_LOG.md)
+- [Technical Decisions](docs/DECISIONS.md)
+
+This repository is an actively developed full-stack engineering project, not a declaration of production readiness.
 
 ## Repository
 

@@ -28,14 +28,27 @@ function Send-Message {
 function Get-EnvironmentBlock {
   param([object]$Environment)
 
+  if ($null -eq $Environment) {
+    throw "A child-process environment must be provided explicitly."
+  }
+
   $values = [System.Collections.Generic.Dictionary[string,string]]::new(
     [StringComparer]::OrdinalIgnoreCase
   )
-  foreach ($entry in Get-ChildItem Env:) {
-    $values[[string]$entry.Name] = [string]$entry.Value
-  }
+
   foreach ($property in $Environment.PSObject.Properties) {
-    $values[[string]$property.Name] = [string]$property.Value
+    $name = [string]$property.Name
+    $value = [string]$property.Value
+
+    if ([string]::IsNullOrWhiteSpace($name) -or $name.Contains("=")) {
+      throw "Invalid child-process environment variable name."
+    }
+
+    if ($name.Contains([char]0) -or $value.Contains([char]0)) {
+      throw "Child-process environment variables cannot contain NUL characters."
+    }
+
+    $values[$name] = $value
   }
 
   $entries = @(
@@ -43,7 +56,31 @@ function Get-EnvironmentBlock {
       Sort-Object |
       ForEach-Object { "$_=$($values[$_])" }
   )
+
   return ([string]::Join([string][char]0, [string[]]$entries) + [char]0 + [char]0)
+}
+
+function Get-MinimalWindowsEnvironment {
+  $values = [ordered]@{}
+
+  foreach ($name in @(
+    "PATH",
+    "SystemRoot",
+    "WINDIR",
+    "SystemDrive",
+    "TEMP",
+    "TMP",
+    "COMSPEC",
+    "PATHEXT"
+  )) {
+    $value = [Environment]::GetEnvironmentVariable($name)
+
+    if ($null -ne $value) {
+      $values[$name] = $value
+    }
+  }
+
+  return [PSCustomObject]$values
 }
 
 function Get-CommandLine {
@@ -101,7 +138,7 @@ try {
 
   $probeCommand = $ProbeExecutable
   $probeLine = Get-CommandLine -Command $probeCommand -Arguments @("-e", "process.exit(0)")
-  $probeEnvironment = Get-EnvironmentBlock -Environment ([PSCustomObject]@{})
+  $probeEnvironment = Get-EnvironmentBlock -Environment (Get-MinimalWindowsEnvironment)
   $probe = [StockFlow.JobHost.Native]::StartSuspendedInJob(
     $job,
     $probeCommand,

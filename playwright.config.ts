@@ -27,7 +27,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL: `http://127.0.0.1:${E2E_WEB_PORT}`,
-    trace: "off",
+    trace: "retain-on-failure",
     screenshot: "off",
     video: "off",
   },

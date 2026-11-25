@@ -78,17 +78,25 @@ const apiEnvironment = {
   PGOPTIONS: process.env.PGOPTIONS,
 };
 
-const frontendEnvironment = {
-  PATH: process.env.PATH,
-  SystemRoot: process.env.SystemRoot,
-  TEMP: process.env.TEMP,
-  TMP: process.env.TMP,
-  USERPROFILE: process.env.USERPROFILE,
-  APPDATA: process.env.APPDATA,
-  LOCALAPPDATA: process.env.LOCALAPPDATA,
-  NODE_ENV: "development",
-  VITE_API_BASE_URL: API_BASE_URL,
-};
+const frontendEnvironment = Object.fromEntries(
+  Object.entries({
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    TMPDIR: process.env.TMPDIR,
+    TEMP: process.env.TEMP,
+    TMP: process.env.TMP,
+    SystemRoot: process.env.SystemRoot,
+    WINDIR: process.env.WINDIR,
+    SystemDrive: process.env.SystemDrive,
+    COMSPEC: process.env.COMSPEC,
+    PATHEXT: process.env.PATHEXT,
+    USERPROFILE: process.env.USERPROFILE,
+    APPDATA: process.env.APPDATA,
+    LOCALAPPDATA: process.env.LOCALAPPDATA,
+    NODE_ENV: "development",
+    VITE_API_BASE_URL: API_BASE_URL,
+  }).filter(([, value]) => typeof value === "string"),
+);
 
 function createDatabaseClient(useE2ESchema = false) {
   return new Client({
@@ -353,6 +361,90 @@ async function waitForReady(name, url, state, timeoutMs = 90_000) {
   throw new Error(`${name} readiness timed out (${lastStatus}).`);
 }
 
+async function verifyFrontendEnvironmentIsolation() {
+  const forbiddenVariables = [
+    "PORT",
+    "DB_HOST",
+    "DB_PORT",
+    "DB_NAME",
+    "DB_USER",
+    "DB_PASSWORD",
+    "DATABASE_URL",
+    "POSTGRES_ADMIN_PASSWORD",
+    "POSTGRES_USER",
+    "POSTGRES_DB",
+    "POSTGRES_PASSWORD",
+    "JWT_SECRET",
+    "SEED_ADMIN_PASSWORD",
+    "SEED_WAREHOUSE_PASSWORD",
+    "SEED_SALES_PASSWORD",
+    "PGHOST",
+    "PGPORT",
+    "PGDATABASE",
+    "PGUSER",
+    "PGPASSWORD",
+    "PGSSLMODE",
+    "PGSERVICE",
+    "PGSERVICEFILE",
+    "PGPASSFILE",
+    "PGOPTIONS",
+    "E2E_SCHEMA_NAME",
+    "STOCKFLOW_E2E_RUNNER",
+    "CORS_ALLOWED_ORIGINS",
+    "TRUST_PROXY_HOPS",
+  ];
+
+  const requiredVariables = {
+    NODE_ENV: "development",
+    VITE_API_BASE_URL: API_BASE_URL,
+  };
+
+  const probeScript = `
+    const forbidden = ${JSON.stringify(forbiddenVariables)};
+    const required = ${JSON.stringify(requiredVariables)};
+
+    const leaked = forbidden.filter((name) =>
+      Object.prototype.hasOwnProperty.call(process.env, name),
+    );
+
+    const missing = Object.entries(required)
+      .filter(([name, value]) => process.env[name] !== value)
+      .map(([name]) => name);
+
+    if (leaked.length > 0 || missing.length > 0) {
+      if (leaked.length > 0) {
+        console.error(
+          "Forbidden backend variables detected: " + leaked.join(", "),
+        );
+      }
+
+      if (missing.length > 0) {
+        console.error(
+          "Required frontend variables missing or incorrect: " +
+          missing.join(", "),
+        );
+      }
+
+      process.exitCode = 1;
+    }
+  `;
+
+  const probe = await startProcess(
+    "Frontend environment isolation check",
+    process.execPath,
+    ["-e", probeScript],
+    frontendEnvironment,
+  );
+
+  const exit = await probe.terminationPromise;
+
+  if (probe.processError || exit.code !== 0) {
+    throw new Error("Frontend environment isolation check failed.");
+  }
+
+  console.log("[E2E] Frontend environment isolation verified.");
+}
+
 function stopAllChildProcesses() {
   if (!shutdownPromise) {
     shutdownPromise = (async () => {
@@ -445,6 +537,9 @@ async function runE2ETests() {
         ),
       };
     }
+
+    await verifyFrontendEnvironmentIsolation();
+    assertRunIsNotInterrupted();
 
     await provisionE2ESchema(() => {
       schemaCreated = true;
