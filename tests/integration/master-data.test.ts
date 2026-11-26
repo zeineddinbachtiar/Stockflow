@@ -17,6 +17,7 @@ interface CategoryResource {
 interface ProductResource {
   id: string;
   categoryId: string;
+  categoryName?: string;
   sku: string;
   name: string;
   unitPrice: string;
@@ -571,6 +572,7 @@ test("product can be created, read, updated, and deactivated", async () => {
   const detail = getResource<ProductResource>(detailResponse, "product");
 
   assert.equal(detail.id, created.id);
+  assert.equal(detail.categoryName, category.name);
 
   const duplicateResponse = await request(app)
     .post("/api/v1/products")
@@ -680,6 +682,15 @@ test("product list supports pagination and stable ordering", async () => {
   assert.equal(firstPageBody.data.offset, 0);
   assert.ok((firstPageBody.data.total ?? 0) >= 2);
   assert.equal(firstProducts.length, 2);
+
+  assert.ok(
+  firstProducts.every(
+    (product) =>
+      typeof product.categoryName === "string" &&
+      product.categoryName.length > 0,
+  ),
+  "Product list should include each product's category name.",
+);
 
   // Request the first page again to verify stable ordering.
   const repeatedResponse = await request(app)

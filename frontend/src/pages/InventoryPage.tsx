@@ -723,6 +723,7 @@ export default function InventoryPage() {
           onClose={() => {
             if (!mutation.isPending) {
               setOperation(null);
+              setSelectedInventory(null);
               setOperationError(null);
               setProductSearchInput("");
               setProductOptionSearch("");

@@ -8,6 +8,7 @@ export interface ProductListQuery extends PaginationQuery {
 
 export interface ProductRecord {
   id: string;
+  category_name?: string;
   category_id: string;
   sku: string;
   name: string;
@@ -22,6 +23,7 @@ export interface PublicProduct {
   id: string;
   categoryId: string;
   sku: string;
+  categoryName?: string;
   name: string;
   description: string | null;
   unitPrice: string;

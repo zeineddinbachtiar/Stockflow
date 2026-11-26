@@ -2,6 +2,7 @@ export type { Category } from "../categories/category.types";
 export interface Product {
   id: string;
   categoryId: string;
+  categoryName?: string;
   sku: string;
   name: string;
   description: string | null;

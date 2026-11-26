@@ -152,7 +152,9 @@ function ProductDetailDialog({
             <div>
               <p className="text-xs text-slate-400">Category</p>
               <p className="mt-1 text-sm font-semibold text-slate-800">
-                {categories.get(data.categoryId) ?? "Unknown category"}
+                {data.categoryName ??
+                  categories.get(data.categoryId) ??
+                  "Unknown category"}
               </p>
             </div>
 
@@ -248,9 +250,13 @@ export default function ProductsPage() {
 
       setFormMode(null);
       setEditingProduct(null);
-      setSearchInput("");
-      setSearch("");
-      setOffset(0);
+
+      if (formMode !== "edit") {
+        setSearchInput("");
+        setSearch("");
+        setOffset(0);
+      }
+
       setSuccessMessage(message);
     },
 
@@ -281,6 +287,14 @@ export default function ProductsPage() {
         }),
         queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
       ]);
+      if (
+        productStatus === "active" &&
+        offset > 0 &&
+        products.length === 1 &&
+        products[0]?.id === product.id
+      ) {
+        setOffset((currentOffset) => Math.max(0, currentOffset - PAGE_SIZE));
+      }
       setSuccessMessage("Product deactivated successfully.");
     },
 
@@ -311,6 +325,14 @@ export default function ProductsPage() {
         }),
         queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
       ]);
+      if (
+        productStatus === "inactive" &&
+        offset > 0 &&
+        products.length === 1 &&
+        products[0]?.id === product.id
+      ) {
+        setOffset((currentOffset) => Math.max(0, currentOffset - PAGE_SIZE));
+      }
       setSuccessMessage("Product reactivated successfully.");
     },
 
@@ -566,10 +588,13 @@ export default function ProductsPage() {
                           data-label="Category"
                           className="px-3 py-4 text-slate-600"
                         >
-                          {categories.get(product.categoryId) ??
-                            (categoryQuery.isError
-                              ? "Unavailable"
-                              : "Loading...")}
+                          {product.categoryName ??
+                            categories.get(product.categoryId) ??
+                            (categoryQuery.isLoading
+                              ? "Loading..."
+                              : categoryQuery.isError
+                                ? "Unavailable"
+                                : "Unknown category")}
                         </td>
 
                         <td

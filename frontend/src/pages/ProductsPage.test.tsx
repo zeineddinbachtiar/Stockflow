@@ -289,6 +289,50 @@ describe("ProductsPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("preserves the current search after editing a product", async () => {
+    const user = userEvent.setup();
+
+    installProductHandlers([
+      product,
+      {
+        ...product,
+        id: "product-002",
+        sku: "MOU-001",
+        name: "Wireless Mouse",
+      },
+    ]);
+
+    renderWithProviders(<ProductsPage />);
+
+    await screen.findByText("Business Laptop");
+
+    const searchInput = screen.getByRole("searchbox", {
+      name: "Search products by name or SKU",
+    });
+
+    await user.type(searchInput, "WIRELESS");
+
+    await waitFor(() => {
+      expect(screen.getByText("Wireless Mouse")).toBeInTheDocument();
+      expect(screen.queryByText("Business Laptop")).not.toBeInTheDocument();
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Edit Wireless Mouse" }),
+    );
+
+    const nameInput = screen.getByLabelText("Product Name");
+
+    await user.clear(nameInput);
+    await user.type(nameInput, "Wireless Mouse Pro");
+
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByText("Wireless Mouse Pro")).toBeInTheDocument();
+    expect(searchInput).toHaveValue("WIRELESS");
+    expect(screen.queryByText("Business Laptop")).not.toBeInTheDocument();
+  });
+
   it("deactivates a product after confirmation", async () => {
     const user = userEvent.setup();
     installProductHandlers();
@@ -406,6 +450,45 @@ describe("ProductsPage", () => {
     expect(screen.getByText("Product ID: product-001")).toBeInTheDocument();
   });
 
+  it("displays the category name returned by the product when it is not in active category options", async () => {
+    const user = userEvent.setup();
+
+    const productWithUnlistedCategory: Product = {
+      ...product,
+      categoryId: "category-inactive",
+      categoryName: "Legacy Components",
+    };
+
+    installProductHandlers([productWithUnlistedCategory]);
+
+    renderWithProviders(<ProductsPage />);
+
+    expect(await screen.findByText("Legacy Components")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "View Business Laptop details",
+      }),
+    );
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    expect(screen.getAllByText("Legacy Components")).toHaveLength(2);
+  });
+
+  it("shows Unknown category when category options load without a matching category", async () => {
+    installProductHandlers([
+      {
+        ...product,
+        categoryId: "category-not-listed",
+      },
+    ]);
+
+    renderWithProviders(<ProductsPage />);
+
+    expect(await screen.findByText("Unknown category")).toBeInTheDocument();
+  });
+
   it("searches products by name or SKU", async () => {
     const user = userEvent.setup();
 
@@ -460,6 +543,77 @@ describe("ProductsPage", () => {
     expect(await screen.findByText("Product 11")).toBeInTheDocument();
 
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+  });
+
+  it("returns to the previous page after deactivating its last product", async () => {
+    const user = userEvent.setup();
+
+    const records = Array.from({ length: 11 }, (_, index) => ({
+      ...product,
+      id: `product-${index + 1}`,
+      sku: `SKU-${index + 1}`,
+      name: `Product ${index + 1}`,
+    }));
+
+    installProductHandlers(records);
+
+    renderWithProviders(<ProductsPage />);
+
+    await screen.findByText("Product 1");
+
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+
+    expect(await screen.findByText("Product 11")).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Deactivate Product 11" }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Deactivate product" }),
+    );
+
+    expect(await screen.findByText("Product 1")).toBeInTheDocument();
+    expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(screen.queryByText("Product 11")).not.toBeInTheDocument();
+  });
+
+  it("returns to the previous page after reactivating its last inactive product", async () => {
+    const user = userEvent.setup();
+
+    const records = Array.from({ length: 11 }, (_, index) => ({
+      ...product,
+      id: `product-${index + 1}`,
+      sku: `SKU-${index + 1}`,
+      name: `Product ${index + 1}`,
+      isActive: false,
+    }));
+
+    installProductHandlers(records);
+
+    renderWithProviders(<ProductsPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Inactive" }));
+
+    await screen.findByText("Product 1");
+
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+
+    expect(await screen.findByText("Product 11")).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Reactivate Product 11" }),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Reactivate product" }),
+    );
+
+    expect(await screen.findByText("Product 1")).toBeInTheDocument();
+    expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+    expect(screen.queryByText("Product 11")).not.toBeInTheDocument();
   });
 
   it("loads and allows selecting categories beyond the first 100 options", async () => {

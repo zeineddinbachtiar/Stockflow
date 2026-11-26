@@ -31,6 +31,9 @@ function toPublicProduct(product: ProductRecord): PublicProduct {
   return {
     id: product.id,
     categoryId: product.category_id,
+    ...(product.category_name !== undefined
+      ? { categoryName: product.category_name }
+      : {}),
     sku: product.sku,
     name: product.name,
     description: product.description,

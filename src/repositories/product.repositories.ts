@@ -52,25 +52,27 @@ async function findProductsByStatus(
 
   const result = await pool.query<ProductRecord>(
     `SELECT
-       id,
-       category_id,
-       sku,
-       name,
-       description,
-       unit_price,
-       is_active,
-       created_at,
-       updated_at
-     FROM products
-     WHERE is_active = $1
-       AND ($2::bigint IS NULL OR category_id = $2::bigint)
-       AND (
-         $3::text IS NULL
-         OR name ILIKE '%' || $3 || '%'
-         OR sku ILIKE '%' || $3 || '%'
-       )
-     ORDER BY name ASC, id ASC
-     LIMIT $4 OFFSET $5`,
+     p.id,
+     p.category_id,
+     c.name AS category_name,
+     p.sku,
+     p.name,
+     p.description,
+     p.unit_price,
+     p.is_active,
+     p.created_at,
+     p.updated_at
+   FROM products p
+   INNER JOIN categories c ON c.id = p.category_id
+   WHERE p.is_active = $1
+     AND ($2::bigint IS NULL OR p.category_id = $2::bigint)
+     AND (
+       $3::text IS NULL
+       OR p.name ILIKE '%' || $3 || '%'
+       OR p.sku ILIKE '%' || $3 || '%'
+     )
+   ORDER BY p.name ASC, p.id ASC
+   LIMIT $4 OFFSET $5`,
     [isActive, categoryId, search, query.limit, query.offset],
   );
 
@@ -89,17 +91,19 @@ export async function findProductById(
 ): Promise<ProductRecord | null> {
   const result = await pool.query<ProductRecord>(
     `SELECT
-       id,
-       category_id,
-       sku,
-       name,
-       description,
-       unit_price,
-       is_active,
-       created_at,
-       updated_at
-     FROM products
-     WHERE id = $1`,
+     p.id,
+     p.category_id,
+     c.name AS category_name,
+     p.sku,
+     p.name,
+     p.description,
+     p.unit_price,
+     p.is_active,
+     p.created_at,
+     p.updated_at
+   FROM products p
+   INNER JOIN categories c ON c.id = p.category_id
+   WHERE p.id = $1`,
     [id],
   );
 

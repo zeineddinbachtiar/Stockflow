@@ -190,6 +190,59 @@ describe("InventoryPage", () => {
     ).toBeInTheDocument();
   });
 
+  const inventoryOperationActions = [
+    { label: "Issue", buttonName: "Issue" },
+    { label: "Adjust", buttonName: "Adjust" },
+    {
+      label: "Reorder",
+      buttonName: "Update reorder level for Business Laptop",
+    },
+  ] as const;
+
+  it.each(inventoryOperationActions)(
+    "does not reopen Inventory Detail when $label is cancelled",
+    async ({ buttonName }) => {
+      const user = userEvent.setup();
+      installInventoryHandlers();
+      renderWithProviders(<InventoryPage />);
+
+      await screen.findByText("Business Laptop");
+      await user.click(screen.getByRole("button", { name: buttonName }));
+
+      const operationDialog = screen.getByRole("dialog");
+
+      await user.click(
+        within(operationDialog).getByRole("button", { name: "Cancel" }),
+      );
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Inventory Detail" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(inventoryOperationActions)(
+    "does not reopen Inventory Detail when $label is closed with Escape",
+    async ({ buttonName }) => {
+      const user = userEvent.setup();
+      installInventoryHandlers();
+      renderWithProviders(<InventoryPage />);
+
+      await screen.findByText("Business Laptop");
+      await user.click(screen.getByRole("button", { name: buttonName }));
+
+      const operationDialog = screen.getByRole("dialog");
+
+      fireEvent.keyDown(operationDialog, { key: "Escape" });
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Inventory Detail" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it("allows ADMIN to receive stock and invalidates the balance query", async () => {
     const user = userEvent.setup();
     const handlers = installInventoryHandlers();

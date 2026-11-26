@@ -2298,6 +2298,11 @@
             "example": "1",
             "description": "Positive PostgreSQL BIGINT identifier, serialized as a string."
           },
+          "categoryName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name of the category associated with the product."
+          },
           "sku": {
             "type": "string",
             "maxLength": 50
