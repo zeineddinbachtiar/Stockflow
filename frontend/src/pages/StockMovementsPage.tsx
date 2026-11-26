@@ -99,7 +99,6 @@ export default function StockMovementsPage() {
     queryKey: ["stock-movements", queryParams],
     queryFn: () => getStockMovements(accessToken!, queryParams),
     enabled: Boolean(accessToken),
-    placeholderData: (previousData) => previousData,
   });
 
   const warehousesQuery = useInfiniteQuery({
@@ -146,7 +145,8 @@ export default function StockMovementsPage() {
   const total = movementsQuery.data?.total ?? 0;
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const isRequestError = movementsQuery.isError && movements.length === 0;
+  const isRequestError = movementsQuery.isError && !movementsQuery.data;
+  const isRefreshError = movementsQuery.isError && Boolean(movementsQuery.data);
 
   function resetFilters() {
     setWarehouseId("");
@@ -339,6 +339,39 @@ export default function StockMovementsPage() {
                 type="button"
                 onClick={() => void movementsQuery.refetch()}
                 className="mt-2 text-sm font-semibold underline"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isRefreshError && (
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+          >
+            <AlertCircle size={19} className="mt-0.5 text-amber-600" />
+
+            <div className="flex-1">
+              <p className="font-semibold text-amber-800">
+                Unable to refresh stock movements
+              </p>
+
+              <p className="mt-1 text-sm text-amber-700">
+                {movementsQuery.error instanceof Error
+                  ? movementsQuery.error.message
+                  : "An unexpected error occurred."}
+              </p>
+
+              <p className="mt-1 text-xs text-amber-700">
+                Showing the last successfully loaded results.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void movementsQuery.refetch()}
+                className="mt-2 text-sm font-semibold text-amber-700 underline"
               >
                 Retry
               </button>

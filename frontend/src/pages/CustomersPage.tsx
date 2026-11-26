@@ -57,7 +57,6 @@ export default function CustomersPage() {
     queryKey: ["customers", PAGE_SIZE, offset],
     queryFn: () => getCustomers(accessToken!, PAGE_SIZE, offset),
     enabled: Boolean(accessToken),
-    placeholderData: (previousData) => previousData,
   });
 
   const detailQuery = useQuery({
@@ -99,7 +98,8 @@ export default function CustomersPage() {
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const isInitialLoading = customersQuery.isPending;
-  const isRequestError = customersQuery.isError && customers.length === 0;
+  const isRequestError = customersQuery.isError && !customersQuery.data;
+  const isRefreshError = customersQuery.isError && Boolean(customersQuery.data);
 
   function openCreate() {
     setFormError(null);
@@ -143,6 +143,39 @@ export default function CustomersPage() {
           </div>
         </div>
       </section>
+
+      {isRefreshError && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+        >
+          <AlertCircle size={19} className="mt-0.5 text-amber-600" />
+
+          <div className="flex-1">
+            <p className="font-semibold text-amber-800">
+              Unable to refresh customers
+            </p>
+
+            <p className="mt-1 text-sm text-amber-700">
+              {customersQuery.error instanceof Error
+                ? customersQuery.error.message
+                : "An unexpected error occurred."}
+            </p>
+
+            <p className="mt-1 text-xs text-amber-700">
+              Showing the last successfully loaded results.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void customersQuery.refetch()}
+              className="mt-2 text-sm font-semibold text-amber-700 underline"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
 
       <MutationFeedback
         successMessage={successMessage}

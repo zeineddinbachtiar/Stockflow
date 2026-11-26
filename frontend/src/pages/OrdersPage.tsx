@@ -120,7 +120,6 @@ export default function OrdersPage() {
     queryKey: ["orders", params],
     queryFn: () => getOrders(accessToken!, params),
     enabled: Boolean(accessToken),
-    placeholderData: (previousData) => previousData,
   });
 
   const detailQuery = useQuery({
@@ -199,8 +198,11 @@ export default function OrdersPage() {
       setSuccessMessage(null);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["orders"] });
-      await queryClient.invalidateQueries({ queryKey: ["order-detail"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["order-detail"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]);
       setFormMode(null);
       setSelectedOrder(null);
       setProductSearchInput("");
@@ -225,11 +227,19 @@ export default function OrdersPage() {
       setSuccessMessage(null);
     },
     onSuccess: async (_, nextAction) => {
-      await queryClient.invalidateQueries({ queryKey: ["orders"] });
-      await queryClient.invalidateQueries({ queryKey: ["order-detail"] });
+      const invalidations = [
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["order-detail"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ];
+
       if (nextAction === "confirm" || selectedOrder?.status === "CONFIRMED") {
-        await queryClient.invalidateQueries({ queryKey: ["inventory"] });
+        invalidations.push(
+          queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+        );
       }
+
+      await Promise.all(invalidations);
       setAction(null);
       setSelectedOrder(null);
       setSuccessMessage(
@@ -248,7 +258,8 @@ export default function OrdersPage() {
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const isInitialLoading = ordersQuery.isPending;
-  const isRequestError = ordersQuery.isError && orders.length === 0;
+  const isRequestError = ordersQuery.isError && !ordersQuery.data;
+  const isRefreshError = ordersQuery.isError && Boolean(ordersQuery.data);
   const isDetailDraft = detail?.status === "DRAFT";
   const canEditDetail = Boolean(
     detail &&
@@ -488,6 +499,39 @@ export default function OrdersPage() {
                 type="button"
                 onClick={() => void ordersQuery.refetch()}
                 className="mt-2 text-sm font-semibold underline"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isRefreshError && (
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+          >
+            <AlertCircle size={19} className="mt-0.5 text-amber-600" />
+
+            <div className="flex-1">
+              <p className="font-semibold text-amber-800">
+                Unable to refresh orders
+              </p>
+
+              <p className="mt-1 text-sm text-amber-700">
+                {ordersQuery.error instanceof Error
+                  ? ordersQuery.error.message
+                  : "An unexpected error occurred."}
+              </p>
+
+              <p className="mt-1 text-xs text-amber-700">
+                Showing the last successfully loaded results.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void ordersQuery.refetch()}
+                className="mt-2 text-sm font-semibold text-amber-700 underline"
               >
                 Retry
               </button>

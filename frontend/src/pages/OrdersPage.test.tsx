@@ -1,10 +1,18 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  useQueryClient,
 } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 
@@ -66,9 +74,37 @@ function InventoryBalanceProbe() {
   );
 }
 
+function DashboardProbe({ onFetch }: { onFetch: () => void }) {
+  useQuery({
+    queryKey: ["dashboard", "test-probe"],
+    queryFn: async () => {
+      onFetch();
+      return "refreshed";
+    },
+  });
+
+  return null;
+}
+
+function OrdersRefreshProbe() {
+  const queryClient = useQueryClient();
+
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void queryClient.invalidateQueries({ queryKey: ["orders"] })
+      }
+    >
+      Refresh orders for test
+    </button>
+  );
+}
+
 function renderPage(
   role: "ADMIN" | "SALES_STAFF" | "WAREHOUSE_STAFF" = "ADMIN",
   includeInventoryProbe = false,
+  dashboardProbe?: ReactNode,
 ) {
   sessionStorage.setItem(
     SESSION_KEY,
@@ -97,6 +133,7 @@ function renderPage(
       <AuthProvider>
         <OrdersPage />
         {includeInventoryProbe && <InventoryBalanceProbe />}
+        {dashboardProbe}
       </AuthProvider>
     </QueryClientProvider>,
   );
@@ -462,6 +499,109 @@ describe("OrdersPage", () => {
       await screen.findByRole("heading", { name: "Order Detail" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Widget")).toBeInTheDocument();
+  });
+
+  it("does not show previous orders when a new status request fails", async () => {
+    const user = userEvent.setup();
+
+    installHandlers();
+
+    server.use(
+      http.get(`${API_URL}/orders`, ({ request }) => {
+        const url = new URL(request.url);
+
+        if (url.searchParams.get("status") === "CONFIRMED") {
+          return HttpResponse.json(
+            { message: "Filtered order request failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json({
+          status: "success",
+          data: {
+            orders: [baseOrder],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          },
+        });
+      }),
+    );
+
+    renderPage();
+
+    expect(await screen.findByText("SO-001")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Status"), "CONFIRMED");
+
+    expect(
+      await screen.findByText("Unable to load orders"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Filtered order request failed."),
+    ).toBeInTheDocument();
+
+    expect(screen.queryByText("SO-001")).not.toBeInTheDocument();
+  });
+
+  it("shows cached orders with a warning when refreshing orders fails", async () => {
+    const user = userEvent.setup();
+    let requestCount = 0;
+
+    installHandlers();
+
+    server.use(
+      http.get(`${API_URL}/orders`, () => {
+        requestCount += 1;
+
+        if (requestCount === 2) {
+          return HttpResponse.json(
+            { message: "Order refresh failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json({
+          status: "success",
+          data: {
+            orders: [baseOrder],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          },
+        });
+      }),
+    );
+
+    renderPage("ADMIN", false, <OrdersRefreshProbe />);
+
+    expect(await screen.findByText("SO-001")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Refresh orders for test" }),
+    );
+
+    expect(
+      await screen.findByText("Unable to refresh orders"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Showing the last successfully loaded results."),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("SO-001")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Unable to refresh orders"),
+      ).not.toBeInTheDocument();
+    });
+
+    expect(requestCount).toBe(3);
   });
 
   it("loads and allows selecting order options beyond the first 100", async () => {
@@ -834,7 +974,17 @@ describe("OrdersPage", () => {
   it("completes create, edit, confirm, and cancel with inventory refetch", async () => {
     const user = userEvent.setup();
     const handlers = installLifecycleHandlers();
-    const salesView = renderPage("SALES_STAFF", true);
+    const salesDashboardRequests = vi.fn();
+
+    const salesView = renderPage(
+      "SALES_STAFF",
+      true,
+      <DashboardProbe onFetch={salesDashboardRequests} />,
+    );
+
+    await waitFor(() =>
+      expect(salesDashboardRequests).toHaveBeenCalledTimes(1),
+    );
 
     await screen.findByText("No orders found");
     await user.click(screen.getByRole("button", { name: "Create Draft" }));
@@ -862,6 +1012,9 @@ describe("OrdersPage", () => {
       "Draft order saved successfully.",
     );
     expect(await screen.findByText("SO-LIFECYCLE")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(salesDashboardRequests).toHaveBeenCalledTimes(2),
+    );
     expect(handlers.getCreatePayload()).toEqual({
       customerId: "1",
       warehouseId: "2",
@@ -901,9 +1054,23 @@ describe("OrdersPage", () => {
       ],
     });
     expect(await screen.findByText("Sejahtera")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(salesDashboardRequests).toHaveBeenCalledTimes(3),
+    );
 
     salesView.unmount();
-    const warehouseView = renderPage("WAREHOUSE_STAFF", true);
+
+    const warehouseDashboardRequests = vi.fn();
+
+    const warehouseView = renderPage(
+      "WAREHOUSE_STAFF",
+      true,
+      <DashboardProbe onFetch={warehouseDashboardRequests} />,
+    );
+
+    await waitFor(() =>
+      expect(warehouseDashboardRequests).toHaveBeenCalledTimes(1),
+    );
     expect(await screen.findByText("Observed stock: 10")).toBeInTheDocument();
     await screen.findByText("SO-LIFECYCLE");
     await user.click(screen.getByRole("button", { name: "View" }));
@@ -918,6 +1085,9 @@ describe("OrdersPage", () => {
     );
     expect(await screen.findByText("CONFIRMED")).toBeInTheDocument();
     expect(await screen.findByText("Observed stock: 6")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(warehouseDashboardRequests).toHaveBeenCalledTimes(2),
+    );
     expect(handlers.getInventoryRequests()).toBeGreaterThanOrEqual(2);
 
     await user.click(screen.getByRole("button", { name: "View" }));
@@ -930,6 +1100,9 @@ describe("OrdersPage", () => {
     );
     expect(await screen.findByText("CANCELLED")).toBeInTheDocument();
     expect(await screen.findByText("Observed stock: 10")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(warehouseDashboardRequests).toHaveBeenCalledTimes(3),
+    );
     expect(handlers.getInventoryRequests()).toBeGreaterThanOrEqual(3);
     warehouseView.unmount();
   });

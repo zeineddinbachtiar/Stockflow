@@ -105,7 +105,6 @@ export default function InventoryPage() {
     queryKey: ["inventory", inventoryParams],
     queryFn: () => getInventory(accessToken!, inventoryParams),
     enabled: Boolean(accessToken),
-    placeholderData: (previousData) => previousData,
   });
 
   const warehousesQuery = useInfiniteQuery({
@@ -182,8 +181,11 @@ export default function InventoryPage() {
       setSuccessMessage(null);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["inventory"] });
-      await queryClient.invalidateQueries({ queryKey: ["inventory-detail"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["inventory"] }),
+        queryClient.invalidateQueries({ queryKey: ["inventory-detail"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]);
       setOperation(null);
       setSelectedInventory(null);
       setOperationError(null);
@@ -202,7 +204,8 @@ export default function InventoryPage() {
   const total = inventoryQuery.data?.total ?? 0;
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const isRequestError = inventoryQuery.isError && inventory.length === 0;
+  const isRequestError = inventoryQuery.isError && !inventoryQuery.data;
+  const isRefreshError = inventoryQuery.isError && Boolean(inventoryQuery.data);
 
   function resetFilters() {
     setWarehouseId("");
@@ -422,6 +425,38 @@ export default function InventoryPage() {
           </div>
         )}
 
+        {isRefreshError && (
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+          >
+            <AlertCircle size={19} className="mt-0.5 text-amber-600" />
+
+            <div className="flex-1">
+              <p className="font-semibold text-amber-800">
+                Unable to refresh inventory
+              </p>
+
+              <p className="mt-1 text-sm text-amber-700">
+                {inventoryQuery.error instanceof Error
+                  ? inventoryQuery.error.message
+                  : "An unexpected error occurred."}
+              </p>
+
+              <p className="mt-1 text-xs text-amber-700">
+                Showing the last successfully loaded results.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void inventoryQuery.refetch()}
+                className="mt-2 text-sm font-semibold text-amber-700 underline"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
         {!isRequestError && (
           <>
             <div className="relative mt-6 max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,6 +9,7 @@ import InventoryPage from "./InventoryPage";
 import type { InventoryBalance } from "../features/inventory/inventory.types";
 import type { Product } from "../features/products/product.types";
 import type { Warehouse } from "../features/warehouses/warehouse.types";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const API_URL = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/api/v1"
@@ -51,6 +52,37 @@ const inventory: InventoryBalance = {
   isLowStock: false,
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
+
+function DashboardProbe({
+  onFetch,
+}: {
+  onFetch: () => void;
+}) {
+  useQuery({
+    queryKey: ["dashboard", "test-probe"],
+    queryFn: async () => {
+      onFetch();
+      return "refreshed";
+    },
+  });
+
+  return null;
+}
+
+function InventoryRefreshProbe() {
+  const queryClient = useQueryClient();
+
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void queryClient.invalidateQueries({ queryKey: ["inventory"] })
+      }
+    >
+      Refresh inventory for test
+    </button>
+  );
+}
 
 const success = <T,>(data: T) => ({ status: "success" as const, data });
 
@@ -243,10 +275,117 @@ describe("InventoryPage", () => {
     },
   );
 
+  it("does not show previous inventory when a new filter request fails", async () => {
+    const user = userEvent.setup();
+
+    installInventoryHandlers();
+
+    server.use(
+      http.get(`${API_URL}/inventory`, ({ request }) => {
+        const url = new URL(request.url);
+
+        if (url.searchParams.get("lowStock") === "true") {
+          return HttpResponse.json(
+            { message: "Filtered inventory request failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            inventory: [inventory],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(<InventoryPage />);
+
+    expect(await screen.findByText("Business Laptop")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: "Low stock" }));
+
+    expect(
+      await screen.findByText("Unable to load inventory"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Filtered inventory request failed."),
+    ).toBeInTheDocument();
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows cached inventory with a warning when refreshing inventory fails", async () => {
+    const user = userEvent.setup();
+    let requestCount = 0;
+
+    installInventoryHandlers();
+
+    server.use(
+      http.get(`${API_URL}/inventory`, () => {
+        requestCount += 1;
+
+        if (requestCount > 1) {
+          return HttpResponse.json(
+            { message: "Inventory refresh failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            inventory: [inventory],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(
+      <>
+        <InventoryPage />
+        <InventoryRefreshProbe />
+      </>,
+    );
+
+    expect(await screen.findByText("Business Laptop")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Refresh inventory for test",
+      }),
+    );
+
+    expect(
+      await screen.findByText("Unable to refresh inventory"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Showing the last successfully loaded results."),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("Business Laptop")).toBeInTheDocument();
+  });
+
   it("allows ADMIN to receive stock and invalidates the balance query", async () => {
     const user = userEvent.setup();
     const handlers = installInventoryHandlers();
-    renderWithProviders(<InventoryPage />);
+    const dashboardRequests = vi.fn();
+
+    renderWithProviders(
+      <>
+        <InventoryPage />
+        <DashboardProbe onFetch={dashboardRequests} />
+      </>,
+    );
+
+    await waitFor(() => expect(dashboardRequests).toHaveBeenCalledTimes(1));
 
     await screen.findByText("Business Laptop");
     await user.click(screen.getByRole("button", { name: /Receive Stock/ }));
@@ -271,6 +410,7 @@ describe("InventoryPage", () => {
     expect(successMessage).toHaveAttribute("aria-live", "polite");
     expect(successMessage).toHaveTextContent("successfully");
     expect(await screen.findByText("16")).toBeInTheDocument();
+    await waitFor(() => expect(dashboardRequests).toHaveBeenCalledTimes(2));
   });
 
   it("allows WAREHOUSE_STAFF to perform stock operations", async () => {

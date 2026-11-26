@@ -368,7 +368,6 @@ export default function ProductsPage() {
         offset,
       }),
     enabled: Boolean(accessToken),
-    placeholderData: (previousData) => previousData,
   });
 
   const categoryQuery = useInfiniteQuery({
@@ -399,7 +398,8 @@ export default function ProductsPage() {
   const hasNextPage = offset + PAGE_SIZE < total;
 
   const isInitialLoading = productQuery.isPending;
-  const isRequestError = productQuery.isError && products.length === 0;
+  const isRequestError = productQuery.isError && !productQuery.data;
+  const isRefreshError = productQuery.isError && Boolean(productQuery.data);
 
   function openProduct(product: Product) {
     setSelectedProductId(product.id);
@@ -519,6 +519,39 @@ export default function ProductsPage() {
                 type="button"
                 onClick={() => void productQuery.refetch()}
                 className="mt-2 text-sm font-semibold text-red-700 underline"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isRefreshError && (
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+          >
+            <AlertCircle size={19} className="mt-0.5 text-amber-600" />
+
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-amber-800">
+                Unable to refresh products
+              </p>
+
+              <p className="mt-1 text-sm text-amber-700">
+                {productQuery.error instanceof Error
+                  ? productQuery.error.message
+                  : "An unexpected error occurred."}
+              </p>
+
+              <p className="mt-1 text-xs text-amber-700">
+                Showing the last successfully loaded results.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void productQuery.refetch()}
+                className="mt-2 text-sm font-semibold text-amber-700 underline"
               >
                 Retry
               </button>

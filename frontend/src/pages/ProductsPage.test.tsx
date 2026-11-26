@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { useQueryClient } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -38,6 +39,21 @@ const success = <T,>(data: T) => ({
   status: "success" as const,
   data,
 });
+
+function ProductRefreshProbe() {
+  const queryClient = useQueryClient();
+
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void queryClient.invalidateQueries({ queryKey: ["products"] })
+      }
+    >
+      Refresh products for test
+    </button>
+  );
+}
 
 function installProductHandlers(initial: Product[] = [product]) {
   const records = [...initial];
@@ -518,6 +534,105 @@ describe("ProductsPage", () => {
       expect(screen.getByText("Wireless Mouse")).toBeInTheDocument();
       expect(screen.queryByText("Business Laptop")).not.toBeInTheDocument();
     });
+  });
+
+  it("does not show previous products when a new search request fails", async () => {
+    const user = userEvent.setup();
+
+    installProductHandlers();
+
+    server.use(
+      http.get(`${API_URL}/products`, ({ request }) => {
+        const url = new URL(request.url);
+
+        if (url.searchParams.get("search")) {
+          return HttpResponse.json(
+            { message: "Search request failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            products: [product],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(<ProductsPage />);
+
+    expect(await screen.findByText("Business Laptop")).toBeInTheDocument();
+
+    await user.type(
+      screen.getByRole("searchbox", {
+        name: "Search products by name or SKU",
+      }),
+      "missing",
+    );
+
+    expect(
+      await screen.findByText("Unable to load products"),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("Search request failed.")).toBeInTheDocument();
+
+    expect(screen.queryByText("Business Laptop")).not.toBeInTheDocument();
+  });
+
+  it("shows cached products with a warning when refreshing products fails", async () => {
+    const user = userEvent.setup();
+    let requestCount = 0;
+
+    installProductHandlers();
+
+    server.use(
+      http.get(`${API_URL}/products`, () => {
+        requestCount += 1;
+
+        if (requestCount > 1) {
+          return HttpResponse.json(
+            { message: "Product refresh failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            products: [product],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(
+      <>
+        <ProductsPage />
+        <ProductRefreshProbe />
+      </>,
+    );
+
+    expect(await screen.findByText("Business Laptop")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Refresh products for test" }),
+    );
+
+    expect(
+      await screen.findByText("Unable to refresh products"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Showing the last successfully loaded results."),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("Business Laptop")).toBeInTheDocument();
   });
 
   it("supports pagination", async () => {

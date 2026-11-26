@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { useQueryClient } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -30,6 +31,23 @@ const movement: StockMovement = {
 };
 
 const success = <T,>(data: T) => ({ status: "success" as const, data });
+
+function StockMovementsRefreshProbe() {
+  const queryClient = useQueryClient();
+
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void queryClient.invalidateQueries({
+          queryKey: ["stock-movements"],
+        })
+      }
+    >
+      Refresh stock movements for test
+    </button>
+  );
+}
 
 function installHandlers() {
   let listRequests = 0;
@@ -113,6 +131,117 @@ describe("StockMovementsPage", () => {
     expect(
       await screen.findByText("No stock movements found"),
     ).toBeInTheDocument();
+  });
+
+  it("does not show previous movements when a new filter request fails", async () => {
+    const user = userEvent.setup();
+
+    installHandlers();
+
+    server.use(
+      http.get(`${API_URL}/stock-movements`, ({ request }) => {
+        const url = new URL(request.url);
+
+        if (url.searchParams.get("movementType") === "RECEIPT") {
+          return HttpResponse.json(
+            { message: "Filtered movement request failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            movements: [movement],
+            total: 1,
+            limit: Number(url.searchParams.get("limit")),
+            offset: Number(url.searchParams.get("offset")),
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(<StockMovementsPage />);
+
+    expect(await screen.findByText("Business Laptop")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Movement type"), "RECEIPT");
+
+    expect(
+      await screen.findByText("Unable to load stock movements"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Filtered movement request failed."),
+    ).toBeInTheDocument();
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows cached movements with a warning when refreshing movements fails", async () => {
+    const user = userEvent.setup();
+    let requestCount = 0;
+
+    installHandlers();
+
+    server.use(
+      http.get(`${API_URL}/stock-movements`, ({ request }) => {
+        requestCount += 1;
+
+        if (requestCount === 2) {
+          return HttpResponse.json(
+            { message: "Movement refresh failed." },
+            { status: 503 },
+          );
+        }
+
+        const url = new URL(request.url);
+
+        return HttpResponse.json(
+          success({
+            movements: [movement],
+            total: 1,
+            limit: Number(url.searchParams.get("limit")),
+            offset: Number(url.searchParams.get("offset")),
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(
+      <>
+        <StockMovementsPage />
+        <StockMovementsRefreshProbe />
+      </>,
+    );
+
+    expect(await screen.findByText("Business Laptop")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Refresh stock movements for test",
+      }),
+    );
+
+    expect(
+      await screen.findByText("Unable to refresh stock movements"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Showing the last successfully loaded results."),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("Business Laptop")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Unable to refresh stock movements"),
+      ).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Business Laptop")).toBeInTheDocument();
+    expect(requestCount).toBe(3);
   });
 
   it("searches product options server-side and retains the selected filter", async () => {

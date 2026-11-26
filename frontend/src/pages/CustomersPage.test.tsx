@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { useQueryClient } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,6 +25,21 @@ const customer: Customer = {
 };
 
 const success = <T,>(data: T) => ({ status: "success" as const, data });
+
+function CustomerRefreshProbe() {
+  const queryClient = useQueryClient();
+
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void queryClient.invalidateQueries({ queryKey: ["customers"] })
+      }
+    >
+      Refresh customers for test
+    </button>
+  );
+}
 
 function installCustomerHandlers() {
   const records = [customer];
@@ -124,5 +140,105 @@ describe("CustomersPage", () => {
     expect(
       screen.queryByRole("button", { name: "Edit PT Maju Jaya" }),
     ).not.toBeInTheDocument();
+  });
+  it("does not show previous customers when a new page request fails", async () => {
+    const user = userEvent.setup();
+
+    const records = Array.from({ length: 11 }, (_, index) => ({
+      ...customer,
+      id: `customer-${index + 1}`,
+      customerCode: `CUST-${index + 1}`,
+      name: index === 0 ? "PT Maju Jaya" : `Customer ${index + 1}`,
+    }));
+
+    server.use(
+      http.get(`${API_URL}/customers`, ({ request }) => {
+        const url = new URL(request.url);
+        const limit = Number(url.searchParams.get("limit"));
+        const offset = Number(url.searchParams.get("offset"));
+
+        if (offset > 0) {
+          return HttpResponse.json(
+            { message: "Customer page request failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            customers: records.slice(offset, offset + limit),
+            total: records.length,
+            limit,
+            offset,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(<CustomersPage />, "ADMIN");
+
+    expect(await screen.findByText("PT Maju Jaya")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+
+    expect(
+      await screen.findByText("Unable to load customers"),
+    ).toBeInTheDocument();
+
+    expect(screen.queryByText("PT Maju Jaya")).not.toBeInTheDocument();
+  });
+  it("shows cached customers with a warning when refreshing customers fails", async () => {
+    const user = userEvent.setup();
+    let requestCount = 0;
+
+    server.use(
+      http.get(`${API_URL}/customers`, ({ request }) => {
+        requestCount += 1;
+
+        const url = new URL(request.url);
+        const limit = Number(url.searchParams.get("limit"));
+        const offset = Number(url.searchParams.get("offset"));
+
+        if (requestCount > 1) {
+          return HttpResponse.json(
+            { message: "Customer refresh failed." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            customers: [customer],
+            total: 1,
+            limit,
+            offset,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(
+      <>
+        <CustomersPage />
+        <CustomerRefreshProbe />
+      </>,
+      "ADMIN",
+    );
+
+    expect(await screen.findByText("PT Maju Jaya")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Refresh customers for test" }),
+    );
+
+    expect(
+      await screen.findByText("Unable to refresh customers"),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText("Showing the last successfully loaded results."),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("PT Maju Jaya")).toBeInTheDocument();
   });
 });
