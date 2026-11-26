@@ -6,6 +6,7 @@ import {
   createCategoryController,
   updateCategoryController,
   deactivateCategoryController,
+  reactivateCategoryController,
 } from "../controllers/category.controller";
 
 import { authenticate } from "../middlewares/authenticate";
@@ -48,6 +49,14 @@ router.patch(
   authenticate,
   authorize("ADMIN"),
   deactivateCategoryController,
+);
+
+// Only ADMIN can reactivate categories.
+router.patch(
+  "/:id/reactivate",
+  authenticate,
+  authorize("ADMIN"),
+  reactivateCategoryController,
 );
 
 export default router;

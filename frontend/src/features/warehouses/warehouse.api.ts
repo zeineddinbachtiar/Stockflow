@@ -5,6 +5,7 @@ import type {
   Warehouse,
   WarehouseListData,
   WarehousePayload,
+  WarehouseStatus,
   UpdateWarehousePayload,
 } from "./warehouse.types";
 
@@ -12,11 +13,16 @@ export async function getWarehouses(
   accessToken: string,
   limit = 10,
   offset = 0,
+  status?: WarehouseStatus,
 ): Promise<WarehouseListData> {
   const query = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
   });
+
+  if (status) {
+    query.set("status", status);
+  }
 
   const response = await apiRequest<ApiEnvelope<WarehouseListData>>(
     `/warehouses?${query.toString()}`,

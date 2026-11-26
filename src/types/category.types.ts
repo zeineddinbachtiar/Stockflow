@@ -1,3 +1,9 @@
+import type { PaginationQuery } from "./common.types";
+
+export interface CategoryListQuery extends PaginationQuery {
+  status?: "active" | "inactive";
+}
+
 export interface CategoryRecord {
   id: string;
   name: string;

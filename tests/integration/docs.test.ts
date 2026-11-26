@@ -60,15 +60,16 @@ test("OpenAPI endpoint exposes the complete API specification", async () => {
 
   const paths = response.body.paths as Record<string, Record<string, unknown>>;
 
-  assert.equal(Object.keys(paths).length, 31);
+  assert.equal(Object.keys(paths).length, 32);
 
   const operationCount = Object.values(paths).reduce(
     (total, pathItem) => total + Object.keys(pathItem).length,
     0,
   );
 
-  assert.equal(operationCount, 41);
+  assert.equal(operationCount, 42);
 
+  assert.ok(paths["/categories/{id}/reactivate"]);
   assert.ok(paths["/orders/{id}/confirm"]);
   assert.ok(paths["/inventory/receipts"]);
   assert.ok(paths["/stock-movements"]);

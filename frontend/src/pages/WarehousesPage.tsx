@@ -9,6 +9,7 @@ import {
   MapPin,
   Pencil,
   Plus,
+  RotateCcw,
 } from "lucide-react";
 
 import { useAuth } from "../context/useAuth";
@@ -18,12 +19,14 @@ import {
   createWarehouse,
   deactivateWarehouse,
   getWarehouses,
+  reactivateWarehouse,
   updateWarehouse,
 } from "../features/warehouses/warehouse.api";
 import WarehouseFormDialog from "../features/warehouses/WarehouseFormDialog";
 import type {
   Warehouse,
   WarehousePayload,
+  WarehouseStatus,
 } from "../features/warehouses/warehouse.types";
 
 const PAGE_SIZE = 10;
@@ -47,6 +50,8 @@ export default function WarehousesPage() {
   const isAdmin = user?.role === "ADMIN";
 
   const [offset, setOffset] = useState(0);
+  const [warehouseStatus, setWarehouseStatus] =
+    useState<WarehouseStatus>("active");
 
   const [formMode, setFormMode] = useState<"create" | "edit" | null>(null);
   const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(
@@ -55,15 +60,18 @@ export default function WarehousesPage() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [deactivateError, setDeactivateError] = useState<string | null>(null);
+  const [reactivateError, setReactivateError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [warehouseToDeactivate, setWarehouseToDeactivate] =
     useState<Warehouse | null>(null);
+  const [warehouseToReactivate, setWarehouseToReactivate] =
+    useState<Warehouse | null>(null);
 
   const warehouseQuery = useQuery({
-    queryKey: ["warehouses", PAGE_SIZE, offset],
-    queryFn: () => getWarehouses(accessToken!, PAGE_SIZE, offset),
+    queryKey: ["warehouses", warehouseStatus, PAGE_SIZE, offset],
+    queryFn: () =>
+      getWarehouses(accessToken!, PAGE_SIZE, offset, warehouseStatus),
     enabled: Boolean(accessToken),
-    placeholderData: (previousData) => previousData,
   });
 
   const warehouses = warehouseQuery.data?.warehouses ?? [];
@@ -76,7 +84,8 @@ export default function WarehousesPage() {
   const hasNextPage = offset + PAGE_SIZE < total;
 
   const isInitialLoading = warehouseQuery.isPending;
-  const isRequestError = warehouseQuery.isError && warehouses.length === 0;
+  const isRequestError = warehouseQuery.isError && !warehouseQuery.data;
+  const isRefreshError = warehouseQuery.isError && Boolean(warehouseQuery.data);
 
   // CREATE AND EDIT WAREHOUSE
   const saveWarehouseMutation = useMutation({
@@ -102,9 +111,10 @@ export default function WarehousesPage() {
         formMode === "edit"
           ? "Warehouse updated successfully."
           : "Warehouse created successfully.";
-      await queryClient.invalidateQueries({
-        queryKey: ["warehouses"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["warehouses"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]);
 
       setFormMode(null);
       setEditingWarehouse(null);
@@ -130,13 +140,15 @@ export default function WarehousesPage() {
 
     onMutate: () => {
       setDeactivateError(null);
+      setReactivateError(null);
       setSuccessMessage(null);
     },
 
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: ["warehouses"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["warehouses"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]);
 
       if (warehouses.length === 1 && offset > 0) {
         setOffset(Math.max(0, offset - PAGE_SIZE));
@@ -146,6 +158,39 @@ export default function WarehousesPage() {
 
     onError: (error: Error) => {
       setDeactivateError(error.message);
+    },
+  });
+
+  // REACTIVATE WAREHOUSE
+  const reactivateMutation = useMutation({
+    mutationFn: (warehouseId: string) => {
+      if (!accessToken) {
+        throw new Error("Your session is unavailable. Please log in again.");
+      }
+
+      return reactivateWarehouse(accessToken, warehouseId);
+    },
+
+    onMutate: () => {
+      setReactivateError(null);
+      setDeactivateError(null);
+      setSuccessMessage(null);
+    },
+
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["warehouses"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      ]);
+
+      if (warehouses.length === 1 && offset > 0) {
+        setOffset(Math.max(0, offset - PAGE_SIZE));
+      }
+      setSuccessMessage("Warehouse reactivated successfully.");
+    },
+
+    onError: (error: Error) => {
+      setReactivateError(error.message);
     },
   });
 
@@ -182,7 +227,9 @@ export default function WarehousesPage() {
           )}
 
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5">
-            <p className="text-xs text-slate-400">Total active warehouses</p>
+            <p className="text-xs text-slate-400">
+              Total {warehouseStatus} warehouses
+            </p>
 
             <p className="mt-1 text-lg font-bold text-slate-900">
               {isInitialLoading ? "—" : total.toLocaleString("id-ID")}
@@ -197,17 +244,50 @@ export default function WarehousesPage() {
           <h2 className="font-semibold text-slate-900">Warehouse Directory</h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            View and manage your active warehouse locations.
+            View and manage your {warehouseStatus} warehouse locations.
           </p>
         </div>
 
-        {/* DEACTIVATION ERROR */}
+        {isAdmin && (
+          <div
+            className="mt-4 flex flex-wrap gap-2"
+            aria-label="Warehouse status filter"
+          >
+            {(["active", "inactive"] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={warehouseStatus === status}
+                onClick={() => {
+                  setWarehouseStatus(status);
+                  setOffset(0);
+                }}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  warehouseStatus === status
+                    ? "bg-blue-600 text-white"
+                    : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {status === "active" ? "Active" : "Inactive"}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* LIFECYCLE FEEDBACK */}
         <MutationFeedback
           successMessage={successMessage}
-          errorMessage={deactivateError}
-          errorTitle="Unable to deactivate warehouse"
+          errorMessage={deactivateError ?? reactivateError}
+          errorTitle={
+            deactivateError
+              ? "Unable to deactivate warehouse"
+              : "Unable to reactivate warehouse"
+          }
           onDismissSuccess={() => setSuccessMessage(null)}
-          onDismissError={() => setDeactivateError(null)}
+          onDismissError={() => {
+            setDeactivateError(null);
+            setReactivateError(null);
+          }}
         />
 
         {/* LOAD ERROR */}
@@ -233,6 +313,39 @@ export default function WarehousesPage() {
                 type="button"
                 onClick={() => void warehouseQuery.refetch()}
                 className="mt-2 text-sm font-semibold text-red-700 underline"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isRefreshError && (
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+          >
+            <AlertCircle size={19} className="mt-0.5 text-amber-600" />
+
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-amber-800">
+                Unable to refresh warehouses
+              </p>
+
+              <p className="mt-1 text-sm text-amber-700">
+                {warehouseQuery.error instanceof Error
+                  ? warehouseQuery.error.message
+                  : "An unexpected error occurred."}
+              </p>
+
+              <p className="mt-1 text-xs text-amber-700">
+                Showing the last successfully loaded results.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void warehouseQuery.refetch()}
+                className="mt-2 text-sm font-semibold text-amber-700 underline"
               >
                 Retry
               </button>
@@ -338,19 +451,21 @@ export default function WarehousesPage() {
                             className="sticky right-0 z-10 bg-white px-3 py-4 shadow-[-4px_0_8px_-6px_rgba(15,23,42,0.35)] group-hover:bg-slate-50/70"
                           >
                             <div className="flex justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setFormError(null);
-                                  setEditingWarehouse(warehouse);
-                                  setFormMode("edit");
-                                }}
-                                aria-label={`Edit ${warehouse.name}`}
-                                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                              >
-                                <Pencil size={15} />
-                                Edit
-                              </button>
+                              {warehouse.isActive && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormError(null);
+                                    setEditingWarehouse(warehouse);
+                                    setFormMode("edit");
+                                  }}
+                                  aria-label={`Edit ${warehouse.name}`}
+                                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                                >
+                                  <Pencil size={15} />
+                                  Edit
+                                </button>
+                              )}
 
                               {warehouse.isActive && (
                                 <button
@@ -368,6 +483,25 @@ export default function WarehousesPage() {
                                   deactivateMutation.variables === warehouse.id
                                     ? "Deactivating..."
                                     : "Deactivate"}
+                                </button>
+                              )}
+
+                              {!warehouse.isActive && (
+                                <button
+                                  type="button"
+                                  disabled={reactivateMutation.isPending}
+                                  onClick={() =>
+                                    setWarehouseToReactivate(warehouse)
+                                  }
+                                  aria-label={`Reactivate ${warehouse.name}`}
+                                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <RotateCcw size={15} />
+
+                                  {reactivateMutation.isPending &&
+                                  reactivateMutation.variables === warehouse.id
+                                    ? "Reactivating..."
+                                    : "Reactivate"}
                                 </button>
                               )}
                             </div>
@@ -390,9 +524,11 @@ export default function WarehousesPage() {
                           </p>
 
                           <p className="mt-1 text-sm text-slate-500">
-                            {isAdmin
-                              ? "Create your first warehouse to get started."
-                              : "There are currently no active warehouses."}
+                            {warehouseStatus === "inactive"
+                              ? "There are no inactive warehouses."
+                              : isAdmin
+                                ? "Create your first warehouse to get started."
+                                : "There are currently no active warehouses."}
                           </p>
                         </div>
                       </td>
@@ -482,6 +618,22 @@ export default function WarehousesPage() {
             setDeactivateError(null);
             deactivateMutation.mutate(warehouseToDeactivate.id, {
               onSettled: () => setWarehouseToDeactivate(null),
+            });
+          }}
+        />
+      )}
+
+      {warehouseToReactivate && (
+        <ConfirmDialog
+          title={`Reactivate ${warehouseToReactivate.name}?`}
+          description="This warehouse will be available again for inventory operations and new orders."
+          confirmLabel="Reactivate warehouse"
+          isConfirming={reactivateMutation.isPending}
+          onCancel={() => setWarehouseToReactivate(null)}
+          onConfirm={() => {
+            setReactivateError(null);
+            reactivateMutation.mutate(warehouseToReactivate.id, {
+              onSettled: () => setWarehouseToReactivate(null),
             });
           }}
         />

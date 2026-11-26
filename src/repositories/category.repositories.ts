@@ -1,21 +1,39 @@
 import { pool } from "../config/database";
 import type {
+  CategoryListQuery,
   CategoryRecord,
   CreateCategoryInput,
   UpdateCategoryInput,
 } from "../types/category.types";
-import type { PaginationQuery, PaginatedRecords } from "../types/common.types";
+import type { PaginatedRecords } from "../types/common.types";
 
 /**
  * Retrieve active categories with pagination.
  */
 export async function findAllActiveCategories(
-  query: PaginationQuery,
+  query: CategoryListQuery,
+): Promise<PaginatedRecords<CategoryRecord>> {
+  return findCategoriesByStatus(query, true);
+}
+
+/**
+ * Retrieve inactive categories with pagination.
+ */
+export async function findAllInactiveCategories(
+  query: CategoryListQuery,
+): Promise<PaginatedRecords<CategoryRecord>> {
+  return findCategoriesByStatus(query, false);
+}
+
+async function findCategoriesByStatus(
+  query: CategoryListQuery,
+  isActive: boolean,
 ): Promise<PaginatedRecords<CategoryRecord>> {
   const countResult = await pool.query<{ total: string }>(
     `SELECT COUNT(*)::text AS total
      FROM categories
-     WHERE is_active = TRUE`,
+     WHERE is_active = $1`,
+    [isActive],
   );
 
   const result = await pool.query<CategoryRecord>(
@@ -27,11 +45,11 @@ export async function findAllActiveCategories(
        created_at,
        updated_at
      FROM categories
-     WHERE is_active = TRUE
+     WHERE is_active = $1
      ORDER BY name ASC, id ASC
-     LIMIT $1
-     OFFSET $2`,
-    [query.limit, query.offset],
+     LIMIT $2
+     OFFSET $3`,
+    [isActive, query.limit, query.offset],
   );
 
   return {
@@ -162,6 +180,29 @@ export async function deactivateCategory(
   const result = await pool.query<CategoryRecord>(
     `UPDATE categories
      SET is_active = FALSE
+     WHERE id = $1
+     RETURNING
+       id,
+       name,
+       description,
+       is_active,
+       created_at,
+       updated_at`,
+    [id],
+  );
+
+  return result.rows[0] ?? null;
+}
+
+/**
+ * Reactivate a previously deactivated category.
+ */
+export async function reactivateCategory(
+  id: string,
+): Promise<CategoryRecord | null> {
+  const result = await pool.query<CategoryRecord>(
+    `UPDATE categories
+     SET is_active = TRUE
      WHERE id = $1
      RETURNING
        id,

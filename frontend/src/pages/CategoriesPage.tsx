@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Tags,
 } from "lucide-react";
 
@@ -19,12 +20,14 @@ import {
   createCategory,
   deactivateCategory,
   getCategories,
+  reactivateCategory,
   updateCategory,
 } from "../features/categories/category.api";
 import CategoryFormDialog from "../features/categories/CategoryFormDialog";
 import type {
   Category,
   CategoryPayload,
+  CategoryStatus,
 } from "../features/categories/category.types";
 
 const PAGE_SIZE = 10;
@@ -48,6 +51,8 @@ export default function CategoriesPage() {
   const isAdmin = user?.role === "ADMIN";
 
   const [offset, setOffset] = useState(0);
+  const [categoryStatus, setCategoryStatus] =
+    useState<CategoryStatus>("active");
 
   const [formMode, setFormMode] = useState<"create" | "edit" | null>(null);
 
@@ -55,15 +60,18 @@ export default function CategoriesPage() {
 
   const [formError, setFormError] = useState<string | null>(null);
   const [deactivateError, setDeactivateError] = useState<string | null>(null);
+  const [reactivateError, setReactivateError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [categoryToDeactivate, setCategoryToDeactivate] =
     useState<Category | null>(null);
+  const [categoryToReactivate, setCategoryToReactivate] =
+    useState<Category | null>(null);
 
   const categoryQuery = useQuery({
-    queryKey: ["categories", PAGE_SIZE, offset],
-    queryFn: () => getCategories(accessToken!, PAGE_SIZE, offset),
+    queryKey: ["categories", categoryStatus, PAGE_SIZE, offset],
+    queryFn: () =>
+      getCategories(accessToken!, PAGE_SIZE, offset, categoryStatus),
     enabled: Boolean(accessToken),
-    placeholderData: (previousData) => previousData,
   });
 
   const categories = categoryQuery.data?.categories ?? [];
@@ -77,7 +85,8 @@ export default function CategoriesPage() {
 
   const isInitialLoading = categoryQuery.isPending;
 
-  const isRequestError = categoryQuery.isError && categories.length === 0;
+  const isRequestError = categoryQuery.isError && !categoryQuery.data;
+  const isRefreshError = categoryQuery.isError && Boolean(categoryQuery.data);
 
   // CREATE AND EDIT CATEGORY
   const saveCategoryMutation = useMutation({
@@ -131,6 +140,7 @@ export default function CategoriesPage() {
 
     onMutate: () => {
       setDeactivateError(null);
+      setReactivateError(null);
       setSuccessMessage(null);
     },
 
@@ -148,6 +158,38 @@ export default function CategoriesPage() {
 
     onError: (error: Error) => {
       setDeactivateError(error.message);
+    },
+  });
+
+  // REACTIVATE CATEGORY
+  const reactivateMutation = useMutation({
+    mutationFn: (categoryId: string) => {
+      if (!accessToken) {
+        throw new Error("Your session is unavailable. Please log in again.");
+      }
+
+      return reactivateCategory(accessToken, categoryId);
+    },
+
+    onMutate: () => {
+      setReactivateError(null);
+      setDeactivateError(null);
+      setSuccessMessage(null);
+    },
+
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["categories"],
+      });
+
+      if (categories.length === 1 && offset > 0) {
+        setOffset(Math.max(0, offset - PAGE_SIZE));
+      }
+      setSuccessMessage("Category reactivated successfully.");
+    },
+
+    onError: (error: Error) => {
+      setReactivateError(error.message);
     },
   });
 
@@ -184,7 +226,9 @@ export default function CategoriesPage() {
           )}
 
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5">
-            <p className="text-xs text-slate-400">Total active categories</p>
+            <p className="text-xs text-slate-400">
+              Total {categoryStatus} categories
+            </p>
 
             <p className="mt-1 text-lg font-bold text-slate-900">
               {isInitialLoading ? "—" : total.toLocaleString("id-ID")}
@@ -199,17 +243,50 @@ export default function CategoriesPage() {
           <h2 className="font-semibold text-slate-900">Category Catalog</h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            View and manage your product categories.
+            View and manage your {categoryStatus} product categories.
           </p>
         </div>
 
-        {/* DEACTIVATION ERROR */}
+        {isAdmin && (
+          <div
+            className="mt-4 flex flex-wrap gap-2"
+            aria-label="Category status filter"
+          >
+            {(["active", "inactive"] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={categoryStatus === status}
+                onClick={() => {
+                  setCategoryStatus(status);
+                  setOffset(0);
+                }}
+                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  categoryStatus === status
+                    ? "bg-blue-600 text-white"
+                    : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {status === "active" ? "Active" : "Inactive"}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* LIFECYCLE FEEDBACK */}
         <MutationFeedback
           successMessage={successMessage}
-          errorMessage={deactivateError}
-          errorTitle="Unable to deactivate category"
+          errorMessage={deactivateError ?? reactivateError}
+          errorTitle={
+            deactivateError
+              ? "Unable to deactivate category"
+              : "Unable to reactivate category"
+          }
           onDismissSuccess={() => setSuccessMessage(null)}
-          onDismissError={() => setDeactivateError(null)}
+          onDismissError={() => {
+            setDeactivateError(null);
+            setReactivateError(null);
+          }}
         />
 
         {/* LOAD ERROR */}
@@ -235,6 +312,39 @@ export default function CategoriesPage() {
                 type="button"
                 onClick={() => void categoryQuery.refetch()}
                 className="mt-2 text-sm font-semibold text-red-700 underline"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isRefreshError && (
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+          >
+            <AlertCircle size={19} className="mt-0.5 text-amber-600" />
+
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-amber-800">
+                Unable to refresh categories
+              </p>
+
+              <p className="mt-1 text-sm text-amber-700">
+                {categoryQuery.error instanceof Error
+                  ? categoryQuery.error.message
+                  : "An unexpected error occurred."}
+              </p>
+
+              <p className="mt-1 text-xs text-amber-700">
+                Showing the last successfully loaded results.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void categoryQuery.refetch()}
+                className="mt-2 text-sm font-semibold text-amber-700 underline"
               >
                 Retry
               </button>
@@ -334,19 +444,21 @@ export default function CategoriesPage() {
                           >
                             <div className="flex justify-end gap-2">
                               {/* EDIT */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setFormError(null);
-                                  setEditingCategory(category);
-                                  setFormMode("edit");
-                                }}
-                                aria-label={`Edit ${category.name}`}
-                                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                              >
-                                <Pencil size={15} />
-                                Edit
-                              </button>
+                              {category.isActive && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormError(null);
+                                    setEditingCategory(category);
+                                    setFormMode("edit");
+                                  }}
+                                  aria-label={`Edit ${category.name}`}
+                                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                                >
+                                  <Pencil size={15} />
+                                  Edit
+                                </button>
+                              )}
 
                               {/* DEACTIVATE */}
                               {category.isActive && (
@@ -365,6 +477,26 @@ export default function CategoriesPage() {
                                   deactivateMutation.variables === category.id
                                     ? "Deactivating..."
                                     : "Deactivate"}
+                                </button>
+                              )}
+
+                              {/* REACTIVATE */}
+                              {!category.isActive && (
+                                <button
+                                  type="button"
+                                  disabled={reactivateMutation.isPending}
+                                  onClick={() =>
+                                    setCategoryToReactivate(category)
+                                  }
+                                  aria-label={`Reactivate ${category.name}`}
+                                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <RotateCcw size={15} />
+
+                                  {reactivateMutation.isPending &&
+                                  reactivateMutation.variables === category.id
+                                    ? "Reactivating..."
+                                    : "Reactivate"}
                                 </button>
                               )}
                             </div>
@@ -387,7 +519,9 @@ export default function CategoriesPage() {
                           </h3>
 
                           <p className="mt-1 text-sm text-slate-500">
-                            Your category catalog is currently empty.
+                            {categoryStatus === "inactive"
+                              ? "There are no inactive categories."
+                              : "Your category catalog is currently empty."}
                           </p>
                         </div>
                       </td>
@@ -477,6 +611,22 @@ export default function CategoriesPage() {
             setDeactivateError(null);
             deactivateMutation.mutate(categoryToDeactivate.id, {
               onSettled: () => setCategoryToDeactivate(null),
+            });
+          }}
+        />
+      )}
+
+      {categoryToReactivate && (
+        <ConfirmDialog
+          title={`Reactivate ${categoryToReactivate.name}?`}
+          description="This category will be available again for new product assignments."
+          confirmLabel="Reactivate category"
+          isConfirming={reactivateMutation.isPending}
+          onCancel={() => setCategoryToReactivate(null)}
+          onConfirm={() => {
+            setReactivateError(null);
+            reactivateMutation.mutate(categoryToReactivate.id, {
+              onSettled: () => setCategoryToReactivate(null),
             });
           }}
         />

@@ -4,23 +4,38 @@ import type {
   WarehouseRecord,
   CreateWarehouseInput,
   UpdateWarehouseInput,
+  WarehouseListQuery,
 } from "../types/warehouse.types";
 
-import type { PaginationQuery, PaginatedRecords } from "../types/common.types";
+import type { PaginatedRecords } from "../types/common.types";
 
-/**
- * Retrieve all active warehouses.
- */
 /**
  * Retrieve active warehouses with pagination.
  */
 export async function findAllActiveWarehouses(
-  query: PaginationQuery,
+  query: WarehouseListQuery,
+): Promise<PaginatedRecords<WarehouseRecord>> {
+  return findWarehousesByStatus(query, true);
+}
+
+/**
+ * Retrieve inactive warehouses with pagination.
+ */
+export async function findAllInactiveWarehouses(
+  query: WarehouseListQuery,
+): Promise<PaginatedRecords<WarehouseRecord>> {
+  return findWarehousesByStatus(query, false);
+}
+
+async function findWarehousesByStatus(
+  query: WarehouseListQuery,
+  isActive: boolean,
 ): Promise<PaginatedRecords<WarehouseRecord>> {
   const countResult = await pool.query<{ total: string }>(
     `SELECT COUNT(*)::text AS total
      FROM warehouses
-     WHERE is_active = TRUE`,
+     WHERE is_active = $1`,
+    [isActive],
   );
 
   const result = await pool.query<WarehouseRecord>(
@@ -33,10 +48,10 @@ export async function findAllActiveWarehouses(
        created_at,
        updated_at
      FROM warehouses
-     WHERE is_active = TRUE
+     WHERE is_active = $1
      ORDER BY name ASC, id ASC
-     LIMIT $1 OFFSET $2`,
-    [query.limit, query.offset],
+     LIMIT $2 OFFSET $3`,
+    [isActive, query.limit, query.offset],
   );
 
   return {

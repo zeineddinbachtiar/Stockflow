@@ -1,3 +1,9 @@
+import type { PaginationQuery } from "./common.types";
+
+export interface WarehouseListQuery extends PaginationQuery {
+  status?: "active" | "inactive";
+}
+
 export interface WarehouseRecord {
   id: string;
   code: string;

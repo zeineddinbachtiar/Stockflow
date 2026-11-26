@@ -39,12 +39,15 @@ function installWarehouseHandlers(initial: Warehouse[] = [warehouse]) {
       const url = new URL(request.url);
       const limit = Number(url.searchParams.get("limit") ?? 10);
       const offset = Number(url.searchParams.get("offset") ?? 0);
-      const active = records.filter((item) => item.isActive);
+      const status = url.searchParams.get("status") ?? "active";
+      const filtered = records.filter(
+        (item) => item.isActive === (status === "active"),
+      );
 
       return HttpResponse.json(
         success({
-          warehouses: active.slice(offset, offset + limit),
-          total: active.length,
+          warehouses: filtered.slice(offset, offset + limit),
+          total: filtered.length,
           limit,
           offset,
         }),
@@ -103,6 +106,26 @@ function installWarehouseHandlers(initial: Warehouse[] = [warehouse]) {
       const updated: Warehouse = {
         ...records[index]!,
         isActive: false,
+      };
+
+      records[index] = updated;
+
+      return HttpResponse.json(success({ warehouse: updated }));
+    }),
+
+    http.patch(`${API_URL}/warehouses/:id/reactivate`, ({ params }) => {
+      const index = records.findIndex((item) => item.id === params.id);
+
+      if (index === -1) {
+        return HttpResponse.json(
+          { message: "Warehouse not found." },
+          { status: 404 },
+        );
+      }
+
+      const updated: Warehouse = {
+        ...records[index]!,
+        isActive: true,
       };
 
       records[index] = updated;
@@ -368,5 +391,168 @@ describe("WarehousesPage", () => {
     expect(
       screen.getByText("Create your first warehouse to get started."),
     ).toBeInTheDocument();
+  });
+
+  it("lets ADMIN browse inactive warehouses and reactivate after confirmation", async () => {
+    const user = userEvent.setup();
+    installWarehouseHandlers([{ ...warehouse, isActive: false }]);
+
+    renderWithProviders(<WarehousesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Inactive" }));
+
+    expect(
+      await screen.findByText("Jakarta Central Warehouse"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Inactive", { selector: "span" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Reactivate Jakarta Central Warehouse",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Edit Jakarta Central Warehouse",
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Deactivate Jakarta Central Warehouse",
+      }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Reactivate Jakarta Central Warehouse",
+      }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Reactivate warehouse" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Warehouse reactivated successfully.",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Active" }));
+    expect(
+      await screen.findByText("Jakarta Central Warehouse"),
+    ).toBeInTheDocument();
+  });
+
+  it.each(["WAREHOUSE_STAFF", "SALES_STAFF"] as const)(
+    "%s cannot browse or reactivate inactive warehouses",
+    async (role) => {
+      installWarehouseHandlers([{ ...warehouse, isActive: false }]);
+
+      renderWithProviders(<WarehousesPage />, role);
+
+      expect(
+        screen.queryByRole("button", { name: "Inactive" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Reactivate/ }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("displays and dismisses reactivation errors", async () => {
+    const user = userEvent.setup();
+    installWarehouseHandlers([{ ...warehouse, isActive: false }]);
+
+    server.use(
+      http.patch(`${API_URL}/warehouses/:id/reactivate`, () =>
+        HttpResponse.json(
+          { message: "Warehouse reactivation failed." },
+          { status: 500 },
+        ),
+      ),
+    );
+
+    renderWithProviders(<WarehousesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Inactive" }));
+    await screen.findByText("Jakarta Central Warehouse");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Reactivate Jakarta Central Warehouse",
+      }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Reactivate warehouse" }),
+    );
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent("Unable to reactivate warehouse");
+    expect(alert).toHaveTextContent("Warehouse reactivation failed.");
+
+    await user.click(screen.getByRole("button", { name: "Dismiss error" }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("Jakarta Central Warehouse")).toBeInTheDocument();
+  });
+  it("does not show active warehouses when inactive loading fails", async () => {
+    const user = userEvent.setup();
+
+    let finishInactiveRequest!: () => void;
+    let inactiveRequestStarted = false;
+
+    server.use(
+      http.get(`${API_URL}/warehouses`, async ({ request }) => {
+        const url = new URL(request.url);
+
+        if (url.searchParams.get("status") === "inactive") {
+          inactiveRequestStarted = true;
+
+          await new Promise<void>((resolve) => {
+            finishInactiveRequest = resolve;
+          });
+
+          return HttpResponse.json(
+            { message: "Inactive warehouses are unavailable." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            warehouses: [warehouse],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(<WarehousesPage />);
+
+    expect(
+      await screen.findByText("Jakarta Central Warehouse"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Inactive" }));
+
+    await waitFor(() => {
+      expect(inactiveRequestStarted).toBe(true);
+    });
+
+    expect(
+      screen.queryByText("Jakarta Central Warehouse"),
+    ).not.toBeInTheDocument();
+
+    finishInactiveRequest();
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent("Unable to load warehouses");
+    expect(alert).toHaveTextContent("Inactive warehouses are unavailable.");
+    expect(
+      screen.queryByText("Jakarta Central Warehouse"),
+    ).not.toBeInTheDocument();
   });
 });

@@ -7,6 +7,7 @@ import {
   deactivateExistingCategory,
   getAllCategories,
   getCategoryById,
+  reactivateExistingCategory,
   updateExistingCategory,
 } from "../services/category.service";
 
@@ -15,7 +16,7 @@ import type {
   UpdateCategoryInput,
 } from "../types/category.types";
 import { AppError } from "../errors/app-error";
-import { paginationQuerySchema } from "../validators/common.validator";
+import { categoryListQuerySchema } from "../validators/category.validator";
 
 /**
  * Validate and retrieve category ID from route parameters.
@@ -29,7 +30,7 @@ function getCategoryId(param: unknown): string {
  */
 
 export const listCategories: RequestHandler = async (req, res) => {
-  const parsed = paginationQuerySchema.safeParse(req.query);
+  const parsed = categoryListQuerySchema.safeParse(req.query);
 
   if (!parsed.success) {
     throw new AppError(
@@ -40,6 +41,14 @@ export const listCategories: RequestHandler = async (req, res) => {
         field: issue.path.map(String).join("."),
         message: issue.message,
       })),
+    );
+  }
+
+  if (parsed.data.status === "inactive" && req.user?.role !== "ADMIN") {
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "Only ADMIN can list inactive categories.",
     );
   }
 
@@ -116,6 +125,26 @@ export const deactivateCategoryController: RequestHandler = async (
   res.status(200).json({
     status: "success",
     message: "Category deactivated successfully.",
+    data: {
+      category,
+    },
+  });
+};
+
+/**
+ * PATCH /api/v1/categories/:id/reactivate
+ */
+export const reactivateCategoryController: RequestHandler = async (
+  req,
+  res,
+) => {
+  const categoryId = getCategoryId(req.params.id);
+
+  const category = await reactivateExistingCategory(categoryId);
+
+  res.status(200).json({
+    status: "success",
+    message: "Category reactivated successfully.",
     data: {
       category,
     },

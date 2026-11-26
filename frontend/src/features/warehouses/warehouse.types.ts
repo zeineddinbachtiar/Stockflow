@@ -1,3 +1,5 @@
+export type WarehouseStatus = "active" | "inactive";
+
 export interface Warehouse {
   id: string;
   code: string;

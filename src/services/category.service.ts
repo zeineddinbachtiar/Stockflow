@@ -4,18 +4,20 @@ import {
   createCategory,
   deactivateCategory,
   findAllActiveCategories,
+  findAllInactiveCategories,
   findCategoryById,
   findCategoryByName,
+  reactivateCategory,
   updateCategory,
 } from "../repositories/category.repositories";
 
 import type {
+  CategoryListQuery,
   CategoryRecord,
   CreateCategoryInput,
   PublicCategory,
   UpdateCategoryInput,
 } from "../types/category.types";
-import type { PaginationQuery } from "../types/common.types";
 
 /**
  * Convert database category record into public response format.
@@ -32,15 +34,18 @@ function toPublicCategory(category: CategoryRecord): PublicCategory {
 }
 
 /**
- * Retrieve active categories with pagination.
+ * Retrieve categories by lifecycle status with pagination.
  */
-export async function getAllCategories(query: PaginationQuery): Promise<{
+export async function getAllCategories(query: CategoryListQuery): Promise<{
   categories: PublicCategory[];
   total: number;
   limit: number;
   offset: number;
 }> {
-  const result = await findAllActiveCategories(query);
+  const result =
+    query.status === "inactive"
+      ? await findAllInactiveCategories(query)
+      : await findAllActiveCategories(query);
 
   return {
     categories: result.items.map(toPublicCategory),
@@ -188,4 +193,30 @@ export async function deactivateExistingCategory(
   }
 
   return toPublicCategory(deactivatedCategory);
+}
+
+/**
+ * Reactivate a previously deactivated category.
+ */
+export async function reactivateExistingCategory(
+  id: string,
+): Promise<PublicCategory> {
+  const currentCategory = await findCategoryById(id);
+
+  if (!currentCategory) {
+    throw new AppError(404, "CATEGORY_NOT_FOUND", "Category not found.");
+  }
+
+  // Make reactivation idempotent.
+  if (currentCategory.is_active) {
+    return toPublicCategory(currentCategory);
+  }
+
+  const reactivatedCategory = await reactivateCategory(id);
+
+  if (!reactivatedCategory) {
+    throw new AppError(404, "CATEGORY_NOT_FOUND", "Category not found.");
+  }
+
+  return toPublicCategory(reactivatedCategory);
 }

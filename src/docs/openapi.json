@@ -294,6 +294,17 @@
           },
           {
             "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Category lifecycle status to list. Defaults to active; inactive categories are visible only to ADMIN.",
+            "schema": {
+              "type": "string",
+              "enum": ["active", "inactive"],
+              "default": "active"
+            }
           }
         ],
         "responses": {
@@ -312,6 +323,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -461,6 +475,46 @@
         "tags": ["Categories"],
         "operationId": "deactivateCategory",
         "summary": "Deactivate a category",
+        "description": "**Allowed roles:** ADMIN.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/categories/{id}/reactivate": {
+      "patch": {
+        "tags": ["Categories"],
+        "operationId": "reactivateCategory",
+        "summary": "Reactivate a category",
         "description": "**Allowed roles:** ADMIN.",
         "parameters": [
           {
@@ -801,6 +855,17 @@
           },
           {
             "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Warehouse lifecycle status to list. Defaults to active; inactive warehouses are visible only to ADMIN.",
+            "schema": {
+              "type": "string",
+              "enum": ["active", "inactive"],
+              "default": "active"
+            }
           }
         ],
         "responses": {
@@ -819,6 +884,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"

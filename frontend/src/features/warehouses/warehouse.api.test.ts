@@ -63,6 +63,31 @@ describe("Warehouse API", () => {
     expect(result.total).toBe(1);
   });
 
+  it("gets warehouses with optional status filter", async () => {
+    server.use(
+      http.get(`${API_URL}/warehouses`, ({ request }) => {
+        const url = new URL(request.url);
+
+        expect(url.searchParams.get("limit")).toBe("10");
+        expect(url.searchParams.get("offset")).toBe("0");
+        expect(url.searchParams.get("status")).toBe("inactive");
+
+        return HttpResponse.json(
+          envelope({
+            warehouses: [{ ...warehouse, isActive: false }],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    const result = await getWarehouses(TOKEN, 10, 0, "inactive");
+
+    expect(result.warehouses).toEqual([{ ...warehouse, isActive: false }]);
+  });
+
   it("uses default pagination when arguments are omitted", async () => {
     server.use(
       http.get(`${API_URL}/warehouses`, ({ request }) => {

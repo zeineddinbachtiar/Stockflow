@@ -346,6 +346,79 @@ test("category can be created, read, updated, and deactivated", async () => {
     .set("Authorization", `Bearer ${adminToken}`);
 
   expectError(hiddenResponse, 404, "CATEGORY_NOT_FOUND");
+
+  const defaultListDuringInactive = await request(app)
+    .get("/api/v1/categories")
+    .query({ limit: 100, offset: 0 })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(defaultListDuringInactive, 200);
+  assert.equal(
+    (defaultListDuringInactive.body.data.categories as CategoryResource[]).some(
+      (item) => item.id === created.id,
+    ),
+    false,
+  );
+
+  const inactiveList = await request(app)
+    .get("/api/v1/categories")
+    .query({ status: "inactive", limit: 100, offset: 0 })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(inactiveList, 200);
+  const inactiveCategories = inactiveList.body.data
+    .categories as CategoryResource[];
+  assert.ok(
+    inactiveCategories.some(
+      (item) => item.id === created.id && item.isActive === false,
+    ),
+  );
+
+  for (const token of [salesToken, warehouseToken]) {
+    const forbiddenInactiveList = await request(app)
+      .get("/api/v1/categories")
+      .query({ status: "inactive" })
+      .set("Authorization", `Bearer ${token}`);
+    expectError(forbiddenInactiveList, 403, "FORBIDDEN");
+
+    const forbiddenReactivate = await request(app)
+      .patch(`/api/v1/categories/${created.id}/reactivate`)
+      .set("Authorization", `Bearer ${token}`);
+    expectError(forbiddenReactivate, 403, "FORBIDDEN");
+  }
+
+  const reactivateResponse = await request(app)
+    .patch(`/api/v1/categories/${created.id}/reactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(reactivateResponse, 200);
+
+  const reactivated = getResource<CategoryResource>(
+    reactivateResponse,
+    "category",
+  );
+
+  assert.equal(reactivated.isActive, true);
+
+  // Reactivation is idempotent.
+  const secondReactivateResponse = await request(app)
+    .patch(`/api/v1/categories/${created.id}/reactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(secondReactivateResponse, 200);
+
+  const secondReactivated = getResource<CategoryResource>(
+    secondReactivateResponse,
+    "category",
+  );
+
+  assert.equal(secondReactivated.isActive, true);
+
+  const restoredDetailResponse = await request(app)
+    .get(`/api/v1/categories/${created.id}`)
+    .set("Authorization", `Bearer ${salesToken}`);
+
+  expectStatus(restoredDetailResponse, 200);
 });
 
 test("category rejects invalid input", async () => {
@@ -990,6 +1063,46 @@ test("warehouse supports create, update, deactivate, and reactivate", async () =
     .set("Authorization", `Bearer ${adminToken}`);
 
   expectError(hiddenResponse, 404, "WAREHOUSE_NOT_FOUND");
+
+  const defaultListDuringInactive = await request(app)
+    .get("/api/v1/warehouses")
+    .query({ limit: 100, offset: 0 })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(defaultListDuringInactive, 200);
+  assert.equal(
+    (
+      defaultListDuringInactive.body.data.warehouses as WarehouseResource[]
+    ).some((item) => item.id === created.id),
+    false,
+  );
+
+  const inactiveList = await request(app)
+    .get("/api/v1/warehouses")
+    .query({ status: "inactive", limit: 100, offset: 0 })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(inactiveList, 200);
+  const inactiveWarehouses = inactiveList.body.data
+    .warehouses as WarehouseResource[];
+  assert.ok(
+    inactiveWarehouses.some(
+      (item) => item.id === created.id && item.isActive === false,
+    ),
+  );
+
+  for (const token of [salesToken, warehouseToken]) {
+    const forbiddenInactiveList = await request(app)
+      .get("/api/v1/warehouses")
+      .query({ status: "inactive" })
+      .set("Authorization", `Bearer ${token}`);
+    expectError(forbiddenInactiveList, 403, "FORBIDDEN");
+
+    const forbiddenReactivate = await request(app)
+      .patch(`/api/v1/warehouses/${created.id}/reactivate`)
+      .set("Authorization", `Bearer ${token}`);
+    expectError(forbiddenReactivate, 403, "FORBIDDEN");
+  }
 
   const reactivateResponse = await request(app)
     .patch(`/api/v1/warehouses/${created.id}/reactivate`)

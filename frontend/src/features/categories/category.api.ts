@@ -5,6 +5,7 @@ import type {
   Category,
   CategoryListData,
   CategoryPayload,
+  CategoryStatus,
   UpdateCategoryPayload,
 } from "./category.types";
 
@@ -12,11 +13,16 @@ export async function getCategories(
   accessToken: string,
   limit = 10,
   offset = 0,
+  status?: CategoryStatus,
 ): Promise<CategoryListData> {
   const query = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
   });
+
+  if (status) {
+    query.set("status", status);
+  }
 
   const response = await apiRequest<ApiEnvelope<CategoryListData>>(
     `/categories?${query.toString()}`,
@@ -79,6 +85,21 @@ export async function deactivateCategory(
 ): Promise<Category> {
   const response = await apiRequest<ApiEnvelope<{ category: Category }>>(
     `/categories/${encodeURIComponent(id)}/deactivate`,
+    {
+      method: "PATCH",
+    },
+    accessToken,
+  );
+
+  return response.data.category;
+}
+
+export async function reactivateCategory(
+  accessToken: string,
+  id: string,
+): Promise<Category> {
+  const response = await apiRequest<ApiEnvelope<{ category: Category }>>(
+    `/categories/${encodeURIComponent(id)}/reactivate`,
     {
       method: "PATCH",
     },

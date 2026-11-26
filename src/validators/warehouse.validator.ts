@@ -1,4 +1,11 @@
 import { z } from "zod";
+import { paginationQuerySchema } from "./common.validator";
+
+export const warehouseListQuerySchema = paginationQuerySchema
+  .extend({
+    status: z.enum(["active", "inactive"]).optional(),
+  })
+  .strict();
 
 /**
  * Validate warehouse code.

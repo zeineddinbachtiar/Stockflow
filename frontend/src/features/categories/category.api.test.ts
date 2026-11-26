@@ -7,6 +7,7 @@ import {
   deactivateCategory,
   getCategories,
   getCategoryById,
+  reactivateCategory,
   updateCategory,
 } from "./category.api";
 import type { Category } from "./category.types";
@@ -60,6 +61,31 @@ describe("Category API", () => {
     expect(receivedAuthorization).toBe(`Bearer ${TOKEN}`);
     expect(result.categories).toEqual([category]);
     expect(result.total).toBe(1);
+  });
+
+  it("gets categories with optional status filter", async () => {
+    server.use(
+      http.get(`${API_URL}/categories`, ({ request }) => {
+        const url = new URL(request.url);
+
+        expect(url.searchParams.get("limit")).toBe("10");
+        expect(url.searchParams.get("offset")).toBe("0");
+        expect(url.searchParams.get("status")).toBe("inactive");
+
+        return HttpResponse.json(
+          envelope({
+            categories: [{ ...category, isActive: false }],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    const result = await getCategories(TOKEN, 10, 0, "inactive");
+
+    expect(result.categories).toEqual([{ ...category, isActive: false }]);
   });
 
   it("gets category details by ID", async () => {
@@ -142,5 +168,19 @@ describe("Category API", () => {
     const result = await deactivateCategory(TOKEN, category.id);
 
     expect(result.isActive).toBe(false);
+  });
+
+  it("reactivates a category", async () => {
+    server.use(
+      http.patch(`${API_URL}/categories/:id/reactivate`, ({ params }) => {
+        expect(params.id).toBe(category.id);
+
+        return HttpResponse.json(envelope({ category }));
+      }),
+    );
+
+    const result = await reactivateCategory(TOKEN, category.id);
+
+    expect(result.isActive).toBe(true);
   });
 });

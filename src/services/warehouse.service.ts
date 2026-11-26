@@ -2,6 +2,7 @@ import {
   createWarehouse,
   deactivateWarehouse,
   findAllActiveWarehouses,
+  findAllInactiveWarehouses,
   findWarehouseByCode,
   findWarehouseById,
   reactivateWarehouse,
@@ -16,9 +17,8 @@ import type {
   PublicWarehouse,
   CreateWarehouseInput,
   UpdateWarehouseInput,
+  WarehouseListQuery,
 } from "../types/warehouse.types";
-
-import type { PaginationQuery } from "../types/common.types";
 
 /**
  * Convert database warehouse record into public response format.
@@ -36,18 +36,18 @@ function toPublicWarehouse(warehouse: WarehouseRecord): PublicWarehouse {
 }
 
 /**
- * Retrieve all active warehouses.
+ * Retrieve warehouses by lifecycle status with pagination.
  */
-/**
- * Retrieve active warehouses with pagination.
- */
-export async function getAllWarehouses(query: PaginationQuery): Promise<{
+export async function getAllWarehouses(query: WarehouseListQuery): Promise<{
   warehouses: PublicWarehouse[];
   total: number;
   limit: number;
   offset: number;
 }> {
-  const result = await findAllActiveWarehouses(query);
+  const result =
+    query.status === "inactive"
+      ? await findAllInactiveWarehouses(query)
+      : await findAllActiveWarehouses(query);
 
   return {
     warehouses: result.items.map(toPublicWarehouse),

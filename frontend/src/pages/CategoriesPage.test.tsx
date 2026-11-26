@@ -39,13 +39,16 @@ function installCategoryHandlers(initial: Category[] = [category]) {
       const url = new URL(request.url);
       const limit = Number(url.searchParams.get("limit") ?? 10);
       const offset = Number(url.searchParams.get("offset") ?? 0);
+      const status = url.searchParams.get("status") ?? "active";
 
-      const active = records.filter((item) => item.isActive);
+      const filtered = records.filter(
+        (item) => item.isActive === (status === "active"),
+      );
 
       return HttpResponse.json(
         success({
-          categories: active.slice(offset, offset + limit),
-          total: active.length,
+          categories: filtered.slice(offset, offset + limit),
+          total: filtered.length,
           limit,
           offset,
         }),
@@ -103,6 +106,26 @@ function installCategoryHandlers(initial: Category[] = [category]) {
       const updated = {
         ...records[index]!,
         isActive: false,
+      };
+
+      records[index] = updated;
+
+      return HttpResponse.json(success({ category: updated }));
+    }),
+
+    http.patch(`${API_URL}/categories/:id/reactivate`, ({ params }) => {
+      const index = records.findIndex((item) => item.id === params.id);
+
+      if (index === -1) {
+        return HttpResponse.json(
+          { message: "Category not found." },
+          { status: 404 },
+        );
+      }
+
+      const updated = {
+        ...records[index]!,
+        isActive: true,
       };
 
       records[index] = updated;
@@ -489,5 +512,149 @@ describe("CategoriesPage", () => {
     });
 
     expect(screen.getByText("Category 1")).toBeInTheDocument();
+  });
+
+  it("lets ADMIN browse inactive categories and reactivate after confirmation", async () => {
+    const user = userEvent.setup();
+    installCategoryHandlers([{ ...category, isActive: false }]);
+
+    renderCategoriesPage();
+
+    await user.click(await screen.findByRole("button", { name: "Inactive" }));
+
+    expect(await screen.findByText("Computers")).toBeInTheDocument();
+    expect(
+      screen.getByText("Inactive", { selector: "span" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Reactivate Computers" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit Computers" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Deactivate Computers" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Reactivate Computers" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Reactivate category" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Category reactivated successfully.",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Active" }));
+    expect(await screen.findByText("Computers")).toBeInTheDocument();
+  });
+
+  it.each(["WAREHOUSE_STAFF", "SALES_STAFF"] as const)(
+    "%s cannot browse or reactivate inactive categories",
+    async (role) => {
+      installCategoryHandlers([{ ...category, isActive: false }]);
+
+      renderCategoriesPage(role);
+
+      expect(
+        screen.queryByRole("button", { name: "Inactive" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Reactivate/ }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("displays and dismisses reactivation errors", async () => {
+    const user = userEvent.setup();
+    installCategoryHandlers([{ ...category, isActive: false }]);
+
+    server.use(
+      http.patch(`${API_URL}/categories/:id/reactivate`, () =>
+        HttpResponse.json(
+          { message: "Category reactivation failed." },
+          { status: 500 },
+        ),
+      ),
+    );
+
+    renderCategoriesPage();
+
+    await user.click(await screen.findByRole("button", { name: "Inactive" }));
+    await screen.findByText("Computers");
+
+    await user.click(
+      screen.getByRole("button", { name: "Reactivate Computers" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Reactivate category" }),
+    );
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent("Unable to reactivate category");
+    expect(alert).toHaveTextContent("Category reactivation failed.");
+
+    await user.click(screen.getByRole("button", { name: "Dismiss error" }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("Computers")).toBeInTheDocument();
+  });
+
+  it("does not show active categories when inactive loading fails", async () => {
+    const user = userEvent.setup();
+
+    let finishInactiveRequest!: () => void;
+    let inactiveRequestStarted = false;
+
+    server.use(
+      http.get(`${API_URL}/categories`, async ({ request }) => {
+        const url = new URL(request.url);
+
+        if (url.searchParams.get("status") === "inactive") {
+          inactiveRequestStarted = true;
+
+          await new Promise<void>((resolve) => {
+            finishInactiveRequest = resolve;
+          });
+
+          return HttpResponse.json(
+            { message: "Inactive categories are unavailable." },
+            { status: 503 },
+          );
+        }
+
+        return HttpResponse.json(
+          success({
+            categories: [category],
+            total: 1,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    renderCategoriesPage();
+
+    expect(await screen.findByText("Computers")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Inactive" }));
+
+    await waitFor(() => {
+      expect(inactiveRequestStarted).toBe(true);
+    });
+
+    expect(screen.queryByText("Computers")).not.toBeInTheDocument();
+
+    finishInactiveRequest();
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent("Unable to load categories");
+    expect(alert).toHaveTextContent("Inactive categories are unavailable.");
+    expect(screen.queryByText("Computers")).not.toBeInTheDocument();
   });
 });
