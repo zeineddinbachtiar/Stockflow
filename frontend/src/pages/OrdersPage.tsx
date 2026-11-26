@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -15,11 +15,10 @@ import {
   Pencil,
   Plus,
   RefreshCw,
-  X,
 } from "lucide-react";
 
 import { useAuth } from "../context/useAuth";
-import useModalDialog from "../components/ui/useModalDialog";
+import ModalDialog from "../components/ui/ModalDialog";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import MutationFeedback from "../components/ui/MutationFeedback";
 import LoadMoreOptions from "../components/ui/LoadMoreOptions";
@@ -104,12 +103,10 @@ export default function OrdersPage() {
     return () => window.clearTimeout(timeout);
   }, [productSearchInput]);
 
-  const detailRef = useRef<HTMLDivElement>(null);
   const closeDetail = useCallback(() => {
     setSelectedOrder(null);
     setOperationError(null);
   }, []);
-  useModalDialog(detailRef, closeDetail, Boolean(selectedOrder && !formMode));
 
   const params: OrderQueryParams = {
     limit: PAGE_SIZE,
@@ -655,206 +652,181 @@ export default function OrdersPage() {
       </section>
 
       {selectedOrder && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-4">
-          <div
-            ref={detailRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="order-detail-title"
-            aria-describedby="order-detail-description"
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2
-                  id="order-detail-title"
-                  className="text-xl font-bold text-slate-900"
-                >
-                  Order Detail
-                </h2>
-                <p
-                  id="order-detail-description"
-                  className="mt-1 text-sm text-slate-500"
-                >
-                  {selectedOrder.orderNumber}
-                </p>
-              </div>
+        <ModalDialog
+          title="Order Detail"
+          description={selectedOrder.orderNumber}
+          onClose={closeDetail}
+          closeLabel="Close order detail"
+          closeDisabled={workflowMutation.isPending}
+          maxWidth="max-w-3xl"
+        >
+          {detailQuery.isPending && (
+            <div className="mt-6 h-48 animate-pulse rounded-lg bg-slate-100" />
+          )}
+          {detailQuery.isError && (
+            <div
+              role="alert"
+              className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+            >
+              <p>Unable to load order detail.</p>
               <button
                 type="button"
-                aria-label="Close order detail"
-                onClick={closeDetail}
+                onClick={() => void detailQuery.refetch()}
+                className="mt-2 font-semibold underline"
               >
-                <X size={18} />
+                Retry
               </button>
             </div>
-            {detailQuery.isPending && (
-              <div className="mt-6 h-48 animate-pulse rounded-lg bg-slate-100" />
-            )}
-            {detailQuery.isError && (
-              <div
-                role="alert"
-                className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
-              >
-                <p>Unable to load order detail.</p>
-                <button
-                  type="button"
-                  onClick={() => void detailQuery.refetch()}
-                  className="mt-2 font-semibold underline"
-                >
-                  Retry
-                </button>
+          )}
+          {detail && (
+            <>
+              <div className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-slate-500">Customer</dt>
+                  <dd className="font-semibold text-slate-800">
+                    {detail.customerCode} — {detail.customerName}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Warehouse</dt>
+                  <dd className="font-semibold text-slate-800">
+                    {detail.warehouseCode} — {detail.warehouseName}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Created by</dt>
+                  <dd className="font-semibold text-slate-800">
+                    {detail.createdByName}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Status</dt>
+                  <dd>
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(detail.status)}`}
+                    >
+                      {detail.status}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Ordered at</dt>
+                  <dd className="font-semibold text-slate-800">
+                    {formatDate(detail.orderedAt)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Updated at</dt>
+                  <dd className="font-semibold text-slate-800">
+                    {formatDate(detail.updatedAt)}
+                  </dd>
+                </div>
               </div>
-            )}
-            {detail && (
-              <>
-                <div className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
-                  <div>
-                    <dt className="text-slate-500">Customer</dt>
-                    <dd className="font-semibold text-slate-800">
-                      {detail.customerCode} — {detail.customerName}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Warehouse</dt>
-                    <dd className="font-semibold text-slate-800">
-                      {detail.warehouseCode} — {detail.warehouseName}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Created by</dt>
-                    <dd className="font-semibold text-slate-800">
-                      {detail.createdByName}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Status</dt>
-                    <dd>
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass(detail.status)}`}
-                      >
-                        {detail.status}
-                      </span>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Ordered at</dt>
-                    <dd className="font-semibold text-slate-800">
-                      {formatDate(detail.orderedAt)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Updated at</dt>
-                    <dd className="font-semibold text-slate-800">
-                      {formatDate(detail.updatedAt)}
-                    </dd>
-                  </div>
-                </div>
-                <div className="relative mt-6 max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
-                  <table className="responsive-data-table w-full min-w-[520px] text-left text-sm">
-                    <caption className="sr-only">Order items</caption>
-                    <thead>
-                      <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
-                        <th className="px-3 py-3">Product</th>
-                        <th className="px-3 py-3">Quantity</th>
-                        <th className="px-3 py-3">Unit price</th>
-                        <th className="px-3 py-3 text-right">Subtotal</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detail.items?.map((item) => (
-                        <tr key={item.id} className="border-b border-slate-50">
-                          <td data-label="Product" className="px-3 py-3">
-                            <p className="font-semibold text-slate-800">
-                              {item.productName}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {item.productSku}
-                            </p>
-                          </td>
-                          <td
-                            data-label="Quantity"
-                            className="px-3 py-3 text-slate-600"
-                          >
-                            {item.quantity}
-                          </td>
-                          <td
-                            data-label="Unit price"
-                            className="px-3 py-3 text-slate-600"
-                          >
-                            {formatMoney(item.unitPrice)}
-                          </td>
-                          <td
-                            data-label="Subtotal"
-                            className="px-3 py-3 text-right font-medium text-slate-700"
-                          >
-                            {formatMoney(item.lineTotal)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr>
+              <div className="relative mt-6 max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
+                <table className="responsive-data-table w-full min-w-[520px] text-left text-sm">
+                  <caption className="sr-only">Order items</caption>
+                  <thead>
+                    <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                      <th className="px-3 py-3">Product</th>
+                      <th className="px-3 py-3">Quantity</th>
+                      <th className="px-3 py-3">Unit price</th>
+                      <th className="px-3 py-3 text-right">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.items?.map((item) => (
+                      <tr key={item.id} className="border-b border-slate-50">
+                        <td data-label="Product" className="px-3 py-3">
+                          <p className="font-semibold text-slate-800">
+                            {item.productName}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {item.productSku}
+                          </p>
+                        </td>
                         <td
-                          colSpan={3}
-                          className="px-3 py-4 text-right font-semibold text-slate-700"
+                          data-label="Quantity"
+                          className="px-3 py-3 text-slate-600"
                         >
-                          Total
+                          {item.quantity}
                         </td>
-                        <td className="px-3 py-4 text-right text-lg font-bold text-slate-900">
-                          {formatMoney(detail.totalAmount)}
+                        <td
+                          data-label="Unit price"
+                          className="px-3 py-3 text-slate-600"
+                        >
+                          {formatMoney(item.unitPrice)}
+                        </td>
+                        <td
+                          data-label="Subtotal"
+                          className="px-3 py-3 text-right font-medium text-slate-700"
+                        >
+                          {formatMoney(item.lineTotal)}
                         </td>
                       </tr>
-                    </tfoot>
-                  </table>
-                </div>
-                <div className="mt-6 flex flex-wrap justify-end gap-3">
-                  {canEditDetail && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOperationError(null);
-                        setFormMode("edit");
-                      }}
-                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                    >
-                      <Pencil size={15} /> Edit Draft
-                    </button>
-                  )}
-                  {isDetailDraft && canConfirm && (
-                    <button
-                      type="button"
-                      disabled={workflowMutation.isPending}
-                      onClick={() => setPendingWorkflow("confirm")}
-                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                    >
-                      <Check size={15} />{" "}
-                      {action === "confirm" ? "Confirming..." : "Confirm Order"}
-                    </button>
-                  )}
-                  {canCancelDetail && (
-                    <button
-                      type="button"
-                      disabled={workflowMutation.isPending}
-                      onClick={() => setPendingWorkflow("cancel")}
-                      className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 disabled:opacity-50"
-                    >
-                      {action === "cancel" ? "Cancelling..." : "Cancel Order"}
-                    </button>
-                  )}
-                </div>
-                {operationError && (
-                  <p
-                    role="alert"
-                    aria-live="assertive"
-                    className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td
+                        colSpan={3}
+                        className="px-3 py-4 text-right font-semibold text-slate-700"
+                      >
+                        Total
+                      </td>
+                      <td className="px-3 py-4 text-right text-lg font-bold text-slate-900">
+                        {formatMoney(detail.totalAmount)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div className="mt-6 flex flex-wrap justify-end gap-3">
+                {canEditDetail && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOperationError(null);
+                      setFormMode("edit");
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                   >
-                    {operationError}
-                  </p>
+                    <Pencil size={15} /> Edit Draft
+                  </button>
                 )}
-              </>
-            )}
-          </div>
-        </div>
+                {isDetailDraft && canConfirm && (
+                  <button
+                    type="button"
+                    disabled={workflowMutation.isPending}
+                    onClick={() => setPendingWorkflow("confirm")}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    <Check size={15} />{" "}
+                    {action === "confirm" ? "Confirming..." : "Confirm Order"}
+                  </button>
+                )}
+                {canCancelDetail && (
+                  <button
+                    type="button"
+                    disabled={workflowMutation.isPending}
+                    onClick={() => setPendingWorkflow("cancel")}
+                    className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 disabled:opacity-50"
+                  >
+                    {action === "cancel" ? "Cancelling..." : "Cancel Order"}
+                  </button>
+                )}
+              </div>
+              {operationError && (
+                <p
+                  role="alert"
+                  aria-live="assertive"
+                  className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+                >
+                  {operationError}
+                </p>
+              )}
+            </>
+          )}
+        </ModalDialog>
       )}
 
       {formMode && (

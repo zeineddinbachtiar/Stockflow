@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -13,7 +13,6 @@ import {
   Package,
   RefreshCw,
   Search,
-  X,
   Pencil,
   Plus,
   Ban,
@@ -21,7 +20,6 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../context/useAuth";
-import useModalDialog from "../components/ui/useModalDialog";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import MutationFeedback from "../components/ui/MutationFeedback";
 import {
@@ -38,6 +36,7 @@ import type {
   Product,
   ProductPayload,
 } from "../features/products/product.types";
+import ModalDialog from "../components/ui/ModalDialog";
 
 const PAGE_SIZE = 10;
 const OPTION_PAGE_SIZE = 100;
@@ -76,166 +75,122 @@ function ProductDetailDialog({
   onClose: () => void;
   categories: Map<string, string>;
 }) {
-  const dialogRef = useRef<HTMLElement>(null);
-  useModalDialog(dialogRef, onClose);
-
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["product", productId],
     queryFn: () => getProductById(accessToken, productId),
   });
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/40 p-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <ModalDialog
+      title="Product Details"
+      description="Product information and catalog details."
+      onClose={onClose}
+      closeLabel="Close product details"
+      maxWidth="max-w-xl"
+      footer={
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          Close
+        </button>
+      }
     >
-      <section
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="product-detail-title"
-        aria-describedby="product-detail-description"
-        className="w-full max-w-xl rounded-2xl bg-white shadow-xl"
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+      {isLoading && (
+        <div className="space-y-4">
+          <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+          <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
+          <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
+        </div>
+      )}
+
+      {isError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4"
+        >
+          <p className="text-sm font-semibold text-red-800">
+            Unable to load product details.
+          </p>
+          <p className="mt-1 text-sm text-red-700">
+            {error instanceof Error ? error.message : "Unknown error."}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="mt-3 text-sm font-semibold text-red-700 underline"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {data && (
+        <div className="space-y-5">
+          <div className="flex items-start gap-4">
+            <div className="rounded-2xl bg-blue-50 p-4 text-blue-600">
+              <Package size={28} />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <h3 className="text-lg font-bold text-slate-900">{data.name}</h3>
+              <p className="mt-1 text-sm text-slate-500">SKU: {data.sku}</p>
+              <span
+                className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                  data.isActive
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {data.isActive ? "Active" : "Inactive"}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+            <div>
+              <p className="text-xs text-slate-400">Category</p>
+              <p className="mt-1 text-sm font-semibold text-slate-800">
+                {categories.get(data.categoryId) ?? "Unknown category"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-400">Unit Price</p>
+              <p className="mt-1 text-sm font-semibold text-slate-800">
+                {formatPrice(data.unitPrice)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-400">Created At</p>
+              <p className="mt-1 text-sm font-medium text-slate-700">
+                {formatDate(data.createdAt)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-400">Last Updated</p>
+              <p className="mt-1 text-sm font-medium text-slate-700">
+                {formatDate(data.updatedAt)}
+              </p>
+            </div>
+          </div>
+
           <div>
-            <h2
-              id="product-detail-title"
-              className="text-lg font-bold text-slate-900"
-            >
-              Product Details
-            </h2>
-            <p
-              id="product-detail-description"
-              className="mt-1 text-xs text-slate-500"
-            >
-              Product information and catalog details.
+            <p className="text-xs font-medium text-slate-400">Description</p>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+              {data.description || "No description provided."}
             </p>
           </div>
 
-          <button
-            type="button"
-            aria-label="Close product details"
-            onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X size={20} />
-          </button>
+          <p className="break-all text-xs text-slate-400">
+            Product ID: {data.id}
+          </p>
         </div>
-
-        <div className="p-6">
-          {isLoading && (
-            <div className="space-y-4">
-              <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
-              <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
-              <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
-            </div>
-          )}
-
-          {isError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-4"
-            >
-              <p className="text-sm font-semibold text-red-800">
-                Unable to load product details.
-              </p>
-              <p className="mt-1 text-sm text-red-700">
-                {error instanceof Error ? error.message : "Unknown error."}
-              </p>
-              <button
-                type="button"
-                onClick={() => void refetch()}
-                className="mt-3 text-sm font-semibold text-red-700 underline"
-              >
-                Try again
-              </button>
-            </div>
-          )}
-
-          {data && (
-            <div className="space-y-5">
-              <div className="flex items-start gap-4">
-                <div className="rounded-2xl bg-blue-50 p-4 text-blue-600">
-                  <Package size={28} />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-lg font-bold text-slate-900">
-                    {data.name}
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-500">SKU: {data.sku}</p>
-                  <span
-                    className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-                      data.isActive
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {data.isActive ? "Active" : "Inactive"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
-                <div>
-                  <p className="text-xs text-slate-400">Category</p>
-                  <p className="mt-1 text-sm font-semibold text-slate-800">
-                    {categories.get(data.categoryId) ?? "Unknown category"}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-slate-400">Unit Price</p>
-                  <p className="mt-1 text-sm font-semibold text-slate-800">
-                    {formatPrice(data.unitPrice)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-slate-400">Created At</p>
-                  <p className="mt-1 text-sm font-medium text-slate-700">
-                    {formatDate(data.createdAt)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-slate-400">Last Updated</p>
-                  <p className="mt-1 text-sm font-medium text-slate-700">
-                    {formatDate(data.updatedAt)}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium text-slate-400">
-                  Description
-                </p>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                  {data.description || "No description provided."}
-                </p>
-              </div>
-
-              <p className="break-all text-xs text-slate-400">
-                Product ID: {data.id}
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="flex justify-end border-t border-slate-100 px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Close
-          </button>
-        </div>
-      </section>
-    </div>
+      )}
+    </ModalDialog>
   );
 }
 

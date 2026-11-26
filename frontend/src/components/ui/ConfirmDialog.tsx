@@ -28,6 +28,7 @@ export default function ConfirmDialog({
       title={title}
       description="Review the consequence before continuing."
       onClose={onCancel}
+      closeDisabled={isConfirming}
       maxWidth="max-w-md"
       footer={
         <>

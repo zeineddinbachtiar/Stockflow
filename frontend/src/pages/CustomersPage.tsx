@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -9,11 +9,10 @@ import {
   Plus,
   RefreshCw,
   Users,
-  X,
 } from "lucide-react";
 
 import { useAuth } from "../context/useAuth";
-import useModalDialog from "../components/ui/useModalDialog";
+import ModalDialog from "../components/ui/ModalDialog";
 import MutationFeedback from "../components/ui/MutationFeedback";
 import CustomerFormDialog from "../features/customers/CustomerFormDialog";
 import {
@@ -52,9 +51,7 @@ export default function CustomersPage() {
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const detailRef = useRef<HTMLDivElement>(null);
   const closeDetail = useCallback(() => setSelectedCustomer(null), []);
-  useModalDialog(detailRef, closeDetail, Boolean(selectedCustomer));
 
   const customersQuery = useQuery({
     queryKey: ["customers", PAGE_SIZE, offset],
@@ -361,98 +358,74 @@ export default function CustomersPage() {
       </section>
 
       {selectedCustomer && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-4">
-          <div
-            ref={detailRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="customer-detail-title"
-            aria-describedby="customer-detail-description"
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <h2
-                  id="customer-detail-title"
-                  className="text-xl font-bold text-slate-900"
-                >
-                  Customer Detail
-                </h2>
-                <p
-                  id="customer-detail-description"
-                  className="mt-1 text-sm text-slate-500"
-                >
-                  {selectedCustomer.customerCode}
-                </p>
-              </div>
+        <ModalDialog
+          title="Customer Detail"
+          description={selectedCustomer.customerCode}
+          onClose={closeDetail}
+          closeLabel="Close detail"
+          maxWidth="max-w-lg"
+        >
+          {detailQuery.isPending && (
+            <div className="mt-6 h-28 animate-pulse rounded-lg bg-slate-100" />
+          )}
+
+          {detailQuery.isError && (
+            <div
+              role="alert"
+              className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+            >
+              <p>Unable to load customer detail.</p>
               <button
                 type="button"
-                onClick={closeDetail}
-                aria-label="Close detail"
+                onClick={() => void detailQuery.refetch()}
+                className="mt-2 font-semibold underline"
               >
-                <X size={18} />
+                Retry
               </button>
             </div>
-            {detailQuery.isPending && (
-              <div className="mt-6 h-28 animate-pulse rounded-lg bg-slate-100" />
-            )}
-            {detailQuery.isError && (
-              <div
-                role="alert"
-                className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
-              >
-                <p>Unable to load customer detail.</p>
-                <button
-                  type="button"
-                  onClick={() => void detailQuery.refetch()}
-                  className="mt-2 font-semibold underline"
-                >
-                  Retry
-                </button>
+          )}
+
+          {detailQuery.data && (
+            <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <dt className="text-slate-500">Name</dt>
+                <dd className="font-semibold text-slate-800">
+                  {detailQuery.data.name}
+                </dd>
               </div>
-            )}
-            {detailQuery.data && (
-              <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <dt className="text-slate-500">Name</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {detailQuery.data.name}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Code</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {detailQuery.data.customerCode}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Email</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {detailQuery.data.email || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Phone</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {detailQuery.data.phone || "—"}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-slate-500">Address</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {detailQuery.data.address || "—"}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-slate-500">Created At</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {formatDate(detailQuery.data.createdAt)}
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </div>
-        </div>
+              <div>
+                <dt className="text-slate-500">Code</dt>
+                <dd className="font-semibold text-slate-800">
+                  {detailQuery.data.customerCode}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Email</dt>
+                <dd className="font-semibold text-slate-800">
+                  {detailQuery.data.email || "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Phone</dt>
+                <dd className="font-semibold text-slate-800">
+                  {detailQuery.data.phone || "—"}
+                </dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="text-slate-500">Address</dt>
+                <dd className="font-semibold text-slate-800">
+                  {detailQuery.data.address || "—"}
+                </dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="text-slate-500">Created At</dt>
+                <dd className="font-semibold text-slate-800">
+                  {formatDate(detailQuery.data.createdAt)}
+                </dd>
+              </div>
+            </dl>
+          )}
+        </ModalDialog>
       )}
 
       {formMode && (

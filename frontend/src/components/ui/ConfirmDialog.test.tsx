@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -22,6 +22,7 @@ describe("ConfirmDialog", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+
     expect(onCancel).toHaveBeenCalledOnce();
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -42,25 +43,37 @@ describe("ConfirmDialog", () => {
     );
 
     expect(onConfirm).not.toHaveBeenCalled();
+
     await user.click(screen.getByRole("button", { name: "Issue stock" }));
+
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
-  it("disables both actions while confirming", () => {
+  it("disables every close and confirmation action while confirming", () => {
+    const onCancel = vi.fn();
+
     render(
       <ConfirmDialog
         title="Confirm"
         description="Processing"
         confirmLabel="Confirm"
         isConfirming
-        onCancel={vi.fn()}
+        onCancel={onCancel}
         onConfirm={vi.fn()}
       />,
     );
 
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
     expect(
       screen.getByRole("button", { name: "Processing..." }),
     ).toBeDisabled();
+
+    expect(screen.getByRole("button", { name: "Close dialog" })).toBeDisabled();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });

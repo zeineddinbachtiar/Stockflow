@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -14,11 +14,10 @@ import {
   Plus,
   RefreshCw,
   Settings2,
-  X,
 } from "lucide-react";
 
 import { useAuth } from "../context/useAuth";
-import useModalDialog from "../components/ui/useModalDialog";
+import ModalDialog from "../components/ui/ModalDialog";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import MutationFeedback from "../components/ui/MutationFeedback";
 import LoadMoreOptions from "../components/ui/LoadMoreOptions";
@@ -85,13 +84,7 @@ export default function InventoryPage() {
   } | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const detailRef = useRef<HTMLDivElement>(null);
   const closeDetail = useCallback(() => setSelectedInventory(null), []);
-  useModalDialog(
-    detailRef,
-    closeDetail,
-    Boolean(selectedInventory && !operation),
-  );
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       setProductOptionSearch(productSearchInput.trim());
@@ -615,96 +608,70 @@ export default function InventoryPage() {
       </section>
 
       {selectedInventory && !operation && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-4">
-          <div
-            ref={detailRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="inventory-detail-title"
-            aria-describedby="inventory-detail-description"
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <h2
-                  id="inventory-detail-title"
-                  className="text-xl font-bold text-slate-900"
-                >
-                  Inventory Detail
-                </h2>
-                <p
-                  id="inventory-detail-description"
-                  className="mt-1 text-sm text-slate-500"
-                >
-                  {selectedInventory.productName} at{" "}
-                  {selectedInventory.warehouseName}
-                </p>
-              </div>
+        <ModalDialog
+          title="Inventory Detail"
+          description={`${selectedInventory.productName} at ${selectedInventory.warehouseName}`}
+          onClose={closeDetail}
+          closeLabel="Close detail"
+          maxWidth="max-w-lg"
+        >
+          {detailQuery.isPending && (
+            <div className="h-24 animate-pulse rounded-lg bg-slate-100" />
+          )}
+
+          {detailQuery.isError && (
+            <div
+              role="alert"
+              className="rounded-lg bg-red-50 p-3 text-sm text-red-700"
+            >
+              <p>Unable to load inventory detail.</p>
               <button
                 type="button"
-                onClick={closeDetail}
-                aria-label="Close detail"
+                onClick={() => void detailQuery.refetch()}
+                className="mt-2 font-semibold underline"
               >
-                <X size={18} />
+                Retry
               </button>
             </div>
-            {detailQuery.isPending && (
-              <div className="mt-6 h-24 animate-pulse rounded-lg bg-slate-100" />
-            )}
-            {detailQuery.isError && (
-              <div
-                role="alert"
-                className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
-              >
-                <p>Unable to load inventory detail.</p>
-                <button
-                  type="button"
-                  onClick={() => void detailQuery.refetch()}
-                  className="mt-2 font-semibold underline"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-            {detailQuery.data && (
-              <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <dt className="text-slate-500">Warehouse</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {detailQuery.data.warehouseCode} —{" "}
-                    {detailQuery.data.warehouseName}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Product</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {detailQuery.data.productSku}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Quantity on hand</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {formatQuantity(detailQuery.data.quantityOnHand)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Reorder level</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {formatQuantity(detailQuery.data.reorderLevel)}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-slate-500">Last updated</dt>
-                  <dd className="font-semibold text-slate-800">
-                    {formatDate(detailQuery.data.updatedAt)}
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </div>
-        </div>
-      )}
+          )}
 
+          {detailQuery.data && (
+            <dl className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <dt className="text-slate-500">Warehouse</dt>
+                <dd className="font-semibold text-slate-800">
+                  {detailQuery.data.warehouseCode} —{" "}
+                  {detailQuery.data.warehouseName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Product</dt>
+                <dd className="font-semibold text-slate-800">
+                  {detailQuery.data.productSku}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Quantity on hand</dt>
+                <dd className="font-semibold text-slate-800">
+                  {formatQuantity(detailQuery.data.quantityOnHand)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Reorder level</dt>
+                <dd className="font-semibold text-slate-800">
+                  {formatQuantity(detailQuery.data.reorderLevel)}
+                </dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="text-slate-500">Last updated</dt>
+                <dd className="font-semibold text-slate-800">
+                  {formatDate(detailQuery.data.updatedAt)}
+                </dd>
+              </div>
+            </dl>
+          )}
+        </ModalDialog>
+      )}
       {operation && (
         <InventoryOperationDialog
           mode={operation}

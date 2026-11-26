@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   Activity,
@@ -7,11 +7,10 @@ import {
   ChevronRight,
   Eye,
   RefreshCw,
-  X,
 } from "lucide-react";
 
 import { useAuth } from "../context/useAuth";
-import useModalDialog from "../components/ui/useModalDialog";
+import ModalDialog from "../components/ui/ModalDialog";
 import QueryStateMessage from "../components/ui/QueryStateMessage";
 import LoadMoreOptions from "../components/ui/LoadMoreOptions";
 import type {
@@ -79,9 +78,7 @@ export default function StockMovementsPage() {
   const [movementType, setMovementType] = useState<StockMovementType | "">("");
   const [selectedMovement, setSelectedMovement] =
     useState<StockMovement | null>(null);
-  const detailRef = useRef<HTMLDivElement>(null);
   const closeDetail = useCallback(() => setSelectedMovement(null), []);
-  useModalDialog(detailRef, closeDetail, Boolean(selectedMovement));
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       setProductOptionSearch(productSearchInput.trim());
@@ -512,59 +509,35 @@ export default function StockMovementsPage() {
       </section>
 
       {selectedMovement && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/40 p-4">
-          <div
-            ref={detailRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="stock-movement-detail-title"
-            aria-describedby="stock-movement-detail-description"
-            className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2
-                  id="stock-movement-detail-title"
-                  className="text-xl font-bold text-slate-900"
-                >
-                  Stock Movement Detail
-                </h2>
-                <p
-                  id="stock-movement-detail-description"
-                  className="mt-1 text-sm text-slate-500"
-                >
-                  Read-only audit information
-                </p>
-              </div>
+        <ModalDialog
+          title="Stock Movement Detail"
+          description="Read-only audit information"
+          onClose={closeDetail}
+          closeLabel="Close detail"
+          maxWidth="max-w-xl"
+        >
+          {detailQuery.isPending && (
+            <div className="mt-6 h-32 animate-pulse rounded-lg bg-slate-100" />
+          )}
+
+          {detailQuery.isError && (
+            <div
+              role="alert"
+              className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+            >
+              <p>Unable to load stock movement detail.</p>
               <button
                 type="button"
-                onClick={closeDetail}
-                aria-label="Close detail"
+                onClick={() => void detailQuery.refetch()}
+                className="mt-2 font-semibold underline"
               >
-                <X size={18} />
+                Retry
               </button>
             </div>
-            {detailQuery.isPending && (
-              <div className="mt-6 h-32 animate-pulse rounded-lg bg-slate-100" />
-            )}
-            {detailQuery.isError && (
-              <div
-                role="alert"
-                className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
-              >
-                <p>Unable to load stock movement detail.</p>
-                <button
-                  type="button"
-                  onClick={() => void detailQuery.refetch()}
-                  className="mt-2 font-semibold underline"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-            {detailQuery.data && <MovementDetail movement={detailQuery.data} />}
-          </div>
-        </div>
+          )}
+
+          {detailQuery.data && <MovementDetail movement={detailQuery.data} />}
+        </ModalDialog>
       )}
     </div>
   );
