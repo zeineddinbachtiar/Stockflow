@@ -32,6 +32,7 @@ let salesToken = "";
 let categoryId = "";
 let customerId = "";
 let warehouseIds: string[] = [];
+let lifecycleWarehouseId = "";
 let lifecycleProduct: ProductResource;
 let zeroProduct: ProductResource;
 let concurrencyProduct: ProductResource;
@@ -124,16 +125,30 @@ async function getStock(
   return result.rows[0]?.quantity_on_hand ?? null;
 }
 
+async function getWarehouseIsActive(
+  warehouseId: string,
+): Promise<boolean | null> {
+  const result = await pool.query<{ is_active: boolean }>(
+    `SELECT is_active
+     FROM warehouses
+     WHERE id = $1`,
+    [warehouseId],
+  );
+
+  return result.rows[0]?.is_active ?? null;
+}
+
 async function createOrder(
   productId: string,
   quantity: number,
+  warehouseId = warehouseIds[0]!,
 ): Promise<OrderResource> {
   const response = await request(app)
     .post("/api/v1/orders")
     .set("Authorization", `Bearer ${salesToken}`)
     .send({
       customerId,
-      warehouseId: warehouseIds[0]!,
+      warehouseId,
       items: [{ productId, quantity }],
     });
 
@@ -175,6 +190,24 @@ before(async () => {
   assert.ok(customers.rows[0], "A seeded customer is required.");
   warehouseIds = warehouses.rows.map((warehouse) => warehouse.id);
   customerId = customers.rows[0].id;
+
+  const warehouseResponse = await request(app)
+  .post("/api/v1/warehouses")
+  .set("Authorization", `Bearer ${adminToken}`)
+  .send({
+    code: `sf13-${runId.slice(0, 8)}`,
+    name: `SF13 Lifecycle Warehouse ${runId.slice(0, 8)}`,
+    address: "SF-13 lifecycle integration test warehouse.",
+  });
+
+expectStatus(warehouseResponse, 201);
+
+const lifecycleWarehouse = warehouseResponse.body.data?.warehouse as
+  | { id: string }
+  | undefined;
+
+assert.ok(lifecycleWarehouse, "Created lifecycle warehouse is missing.");
+lifecycleWarehouseId = lifecycleWarehouse.id;
 
   const categoryResponse = await request(app)
     .post("/api/v1/categories")
@@ -496,4 +529,92 @@ test("deactivation serializes with concurrent stock movement", async () => {
     }
     client.release();
   }
+});
+
+test("warehouse deactivation is blocked while draft orders reference it", async () => {
+  const draftOrder = await createOrder(
+    lifecycleProduct.id,
+    1,
+    lifecycleWarehouseId,
+  );
+
+  assert.equal(draftOrder.status, "DRAFT");
+
+  const deactivateResponse = await request(app)
+    .patch(`/api/v1/warehouses/${lifecycleWarehouseId}/deactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectError(
+    deactivateResponse,
+    409,
+    "WAREHOUSE_HAS_DRAFT_ORDERS",
+  );
+
+  assert.equal(await getWarehouseIsActive(lifecycleWarehouseId), true);
+
+  // Cancel the draft order so the warehouse can be used by the next test.
+  const cancelResponse = await request(app)
+    .post(`/api/v1/orders/${draftOrder.id}/cancel`)
+    .set("Authorization", `Bearer ${salesToken}`);
+
+  expectStatus(cancelResponse, 200);
+  assert.equal(cancelResponse.body.data?.order?.status, "CANCELLED");
+});
+
+test("confirmed order cancellation restores stock to an inactive warehouse", async () => {
+  const receiptResponse = await receive(
+    lifecycleProduct.id,
+    lifecycleWarehouseId,
+    5,
+  );
+
+  expectStatus(receiptResponse, 201);
+  assert.equal(
+    await getStock(lifecycleProduct.id, lifecycleWarehouseId),
+    5,
+  );
+
+  const order = await createOrder(
+    lifecycleProduct.id,
+    2,
+    lifecycleWarehouseId,
+  );
+
+  const confirmResponse = await request(app)
+    .post(`/api/v1/orders/${order.id}/confirm`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(confirmResponse, 200);
+  assert.equal(confirmResponse.body.data?.order?.status, "CONFIRMED");
+
+  assert.equal(
+    await getStock(lifecycleProduct.id, lifecycleWarehouseId),
+    3,
+  );
+
+  // A confirmed order does not prevent warehouse deactivation.
+  const deactivateResponse = await request(app)
+    .patch(`/api/v1/warehouses/${lifecycleWarehouseId}/deactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(deactivateResponse, 200);
+  assert.equal(
+    deactivateResponse.body.data?.warehouse?.isActive,
+    false,
+  );
+
+  // Cancellation must restore stock even though the warehouse is inactive.
+  const cancelResponse = await request(app)
+    .post(`/api/v1/orders/${order.id}/cancel`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(cancelResponse, 200);
+  assert.equal(cancelResponse.body.data?.order?.status, "CANCELLED");
+
+  assert.equal(
+    await getStock(lifecycleProduct.id, lifecycleWarehouseId),
+    5,
+  );
+
+  assert.equal(await getWarehouseIsActive(lifecycleWarehouseId), false);
 });

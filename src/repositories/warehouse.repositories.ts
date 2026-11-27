@@ -8,6 +8,7 @@ import type {
 } from "../types/warehouse.types";
 
 import type { PaginatedRecords } from "../types/common.types";
+import type { PoolClient } from "pg";
 
 /**
  * Retrieve active warehouses with pagination.
@@ -185,13 +186,53 @@ export async function updateWarehouse(
   return result.rows[0] ?? null;
 }
 
+export async function lockWarehouseForDeactivation(
+  client: PoolClient,
+  id: string,
+): Promise<WarehouseRecord | null> {
+  const result = await client.query<WarehouseRecord>(
+    `SELECT
+       id,
+       code,
+       name,
+       address,
+       is_active,
+       created_at,
+       updated_at
+     FROM warehouses
+     WHERE id = $1
+     FOR UPDATE`,
+    [id],
+  );
+
+  return result.rows[0] ?? null;
+}
+
+export async function hasDraftOrdersForWarehouse(
+  client: PoolClient,
+  warehouseId: string,
+): Promise<boolean> {
+  const result = await client.query<{ has_draft_orders: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM orders
+       WHERE warehouse_id = $1
+         AND status = 'DRAFT'
+     ) AS has_draft_orders`,
+    [warehouseId],
+  );
+
+  return result.rows[0]?.has_draft_orders ?? false;
+}
+
 /**
  * Deactivate a warehouse without physically deleting it.
  */
 export async function deactivateWarehouse(
+  client: PoolClient,
   id: string,
 ): Promise<WarehouseRecord | null> {
-  const result = await pool.query<WarehouseRecord>(
+  const result = await client.query<WarehouseRecord>(
     `UPDATE warehouses
      SET is_active = FALSE
      WHERE id = $1

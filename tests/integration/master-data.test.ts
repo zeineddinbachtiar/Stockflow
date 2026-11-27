@@ -422,6 +422,100 @@ test("category can be created, read, updated, and deactivated", async () => {
   expectStatus(restoredDetailResponse, 200);
 });
 
+test("category deactivation requires no active products and product reactivation requires an active category", async () => {
+  const category = await createCategoryFixture();
+
+  const createProductResponse = await request(app)
+    .post("/api/v1/products")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .send({
+      categoryId: category.id,
+      sku: `SF13-${runId.slice(0, 8)}`,
+      name: "SF13 Category Lifecycle Product",
+      unitPrice: "100",
+    });
+
+  expectStatus(createProductResponse, 201);
+
+  const product = getResource<ProductResource>(
+    createProductResponse,
+    "product",
+  );
+
+  createdProductIds.push(product.id);
+
+  // An active product must prevent category deactivation.
+  const blockedDeactivation = await request(app)
+    .patch(`/api/v1/categories/${category.id}/deactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectError(blockedDeactivation, 409, "CATEGORY_HAS_ACTIVE_PRODUCTS");
+
+  assert.match(
+    (blockedDeactivation.body as { message: string }).message,
+    /1 active product/,
+  );
+
+  const categoryStillActive = await request(app)
+    .get(`/api/v1/categories/${category.id}`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(categoryStillActive, 200);
+
+  // Once the product becomes inactive, category deactivation is allowed.
+  const deactivateProductResponse = await request(app)
+    .patch(`/api/v1/products/${product.id}/deactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(deactivateProductResponse, 200);
+
+  const deactivateCategoryResponse = await request(app)
+    .patch(`/api/v1/categories/${category.id}/deactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(deactivateCategoryResponse, 200);
+
+  // The inactive product cannot be reactivated while its category is inactive.
+  const blockedProductReactivation = await request(app)
+    .patch(`/api/v1/products/${product.id}/reactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectError(blockedProductReactivation, 409, "PRODUCT_CATEGORY_INACTIVE");
+
+  // Reactivating the category permits product reactivation.
+  const reactivateCategoryResponse = await request(app)
+    .patch(`/api/v1/categories/${category.id}/reactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(reactivateCategoryResponse, 200);
+
+  const reactivateProductResponse = await request(app)
+    .patch(`/api/v1/products/${product.id}/reactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(reactivateProductResponse, 200);
+
+  const reactivatedProduct = getResource<ProductResource>(
+    reactivateProductResponse,
+    "product",
+  );
+
+  assert.equal(reactivatedProduct.isActive, true);
+
+// Cleanup: deactivate the test product and its category.
+const cleanupProductResponse = await request(app)
+  .patch(`/api/v1/products/${product.id}/deactivate`)
+  .set("Authorization", `Bearer ${adminToken}`);
+
+expectStatus(cleanupProductResponse, 200);
+
+const cleanupCategoryResponse = await request(app)
+  .patch(`/api/v1/categories/${category.id}/deactivate`)
+  .set("Authorization", `Bearer ${adminToken}`);
+
+expectStatus(cleanupCategoryResponse, 200);
+});
+
 test("category rejects invalid input", async () => {
   const response = await request(app)
     .post("/api/v1/categories")

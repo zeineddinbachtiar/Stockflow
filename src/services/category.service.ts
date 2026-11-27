@@ -9,6 +9,8 @@ import {
   findCategoryByName,
   reactivateCategory,
   updateCategory,
+  countActiveProductsByCategory,
+lockCategoryForLifecycle,
 } from "../repositories/category.repositories";
 
 import type {
@@ -18,6 +20,7 @@ import type {
   PublicCategory,
   UpdateCategoryInput,
 } from "../types/category.types";
+import { pool } from "../config/database";
 
 /**
  * Convert database category record into public response format.
@@ -177,22 +180,59 @@ export async function updateExistingCategory(
 /**
  * Deactivate an active category without deleting it.
  */
+/**
+ * Deactivate a category only when no active products use it.
+ */
 export async function deactivateExistingCategory(
   id: string,
 ): Promise<PublicCategory> {
-  const currentCategory = await findCategoryById(id);
+  const client = await pool.connect();
 
-  if (!currentCategory || !currentCategory.is_active) {
-    throw new AppError(404, "CATEGORY_NOT_FOUND", "Category not found.");
+  try {
+    await client.query("BEGIN");
+
+    const currentCategory = await lockCategoryForLifecycle(client, id);
+
+    if (!currentCategory || !currentCategory.is_active) {
+      throw new AppError(404, "CATEGORY_NOT_FOUND", "Category not found.");
+    }
+
+    const activeProductCount = await countActiveProductsByCategory(client, id);
+
+    if (activeProductCount > 0) {
+      const usage =
+        activeProductCount === 1
+          ? "1 active product still uses it"
+          : `${activeProductCount} active products still use it`;
+
+      throw new AppError(
+        409,
+        "CATEGORY_HAS_ACTIVE_PRODUCTS",
+        `Cannot deactivate this category because ${usage}. Move or deactivate those products first.`,
+        { activeProductCount },
+      );
+    }
+
+    const deactivatedCategory = await deactivateCategory(client, id);
+
+    if (!deactivatedCategory) {
+      throw new AppError(404, "CATEGORY_NOT_FOUND", "Category not found.");
+    }
+
+    await client.query("COMMIT");
+
+    return toPublicCategory(deactivatedCategory);
+  } catch (error: unknown) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original error if rollback also fails.
+    }
+
+    throw error;
+  } finally {
+    client.release();
   }
-
-  const deactivatedCategory = await deactivateCategory(id);
-
-  if (!deactivatedCategory) {
-    throw new AppError(404, "CATEGORY_NOT_FOUND", "Category not found.");
-  }
-
-  return toPublicCategory(deactivatedCategory);
 }
 
 /**

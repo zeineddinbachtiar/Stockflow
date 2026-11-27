@@ -9,8 +9,9 @@ import {
   setProductActiveState,
   updateProduct,
 } from "../repositories/product.repositories";
+import type { PoolClient } from "pg";
 
-import { findCategoryById } from "../repositories/category.repositories";
+import { lockActiveCategoryForProduct } from "../repositories/category.repositories";
 
 import type { ProductListQuery } from "../types/product.types";
 
@@ -47,10 +48,16 @@ function toPublicProduct(product: ProductRecord): PublicProduct {
 /**
  * Ensure the referenced category exists and is active.
  */
-async function ensureActiveCategory(categoryId: string): Promise<void> {
-  const category = await findCategoryById(categoryId);
+async function ensureActiveCategory(
+  client: PoolClient,
+  categoryId: string,
+): Promise<void> {
+  const categoryIsActive = await lockActiveCategoryForProduct(
+    client,
+    categoryId,
+  );
 
-  if (!category || !category.is_active) {
+  if (!categoryIsActive) {
     throw new AppError(404, "CATEGORY_NOT_FOUND", "Active category not found.");
   }
 }
@@ -103,22 +110,24 @@ export async function createNewProduct(
   const normalizedName = input.name.trim();
   const normalizedDescription = input.description?.trim() || null;
 
-  // Ensure the category exists and is active.
-  await ensureActiveCategory(input.categoryId);
-
-  // Check whether the SKU has already been used.
-  const existingProduct = await findProductBySku(normalizedSku);
-
-  if (existingProduct) {
-    throw new AppError(
-      409,
-      "PRODUCT_SKU_ALREADY_EXISTS",
-      "Product SKU is already registered.",
-    );
-  }
+  const client = await pool.connect();
 
   try {
-    const product = await createProduct({
+    await client.query("BEGIN");
+
+    await ensureActiveCategory(client, input.categoryId);
+
+    const existingProduct = await findProductBySku(normalizedSku, client);
+
+    if (existingProduct) {
+      throw new AppError(
+        409,
+        "PRODUCT_SKU_ALREADY_EXISTS",
+        "Product SKU is already registered.",
+      );
+    }
+
+    const product = await createProduct(client, {
       categoryId: input.categoryId,
       sku: normalizedSku,
       name: normalizedName,
@@ -126,9 +135,16 @@ export async function createNewProduct(
       unitPrice: input.unitPrice,
     });
 
+    await client.query("COMMIT");
+
     return toPublicProduct(product);
   } catch (error: unknown) {
-    // Handle duplicate SKU race conditions.
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original error if rollback also fails.
+    }
+
     if (hasPostgresErrorCode(error, "23505")) {
       throw new AppError(
         409,
@@ -138,6 +154,8 @@ export async function createNewProduct(
     }
 
     throw error;
+  } finally {
+    client.release();
   }
 }
 
@@ -148,59 +166,94 @@ export async function updateExistingProduct(
   id: string,
   input: UpdateProductInput,
 ): Promise<PublicProduct> {
-  const currentProduct = await findProductById(id);
+  const client = await pool.connect();
 
-  if (!currentProduct || !currentProduct.is_active) {
-    throw new AppError(404, "PRODUCT_NOT_FOUND", "Product not found.");
-  }
+  try {
+    await client.query("BEGIN");
 
-  const normalizedInput: UpdateProductInput = {};
+    const currentProduct = await lockProductForLifecycle(client, id);
 
-  // Validate category when it is being changed.
-  if (input.categoryId !== undefined) {
-    await ensureActiveCategory(input.categoryId);
-    normalizedInput.categoryId = input.categoryId;
-  }
+    if (!currentProduct || !currentProduct.is_active) {
+      throw new AppError(404, "PRODUCT_NOT_FOUND", "Product not found.");
+    }
 
-  // Normalize SKU and check uniqueness.
-  if (input.sku !== undefined) {
-    const normalizedSku = input.sku.trim().toUpperCase();
+    const targetCategoryId = input.categoryId ?? currentProduct.category_id;
 
-    const existingProduct = await findProductBySku(normalizedSku);
+    const categoryIsActive = await lockActiveCategoryForProduct(
+      client,
+      targetCategoryId,
+    );
 
-    if (existingProduct && existingProduct.id !== id) {
+    if (!categoryIsActive) {
+      if (input.categoryId !== undefined) {
+        throw new AppError(
+          404,
+          "CATEGORY_NOT_FOUND",
+          "Active category not found.",
+        );
+      }
+
       throw new AppError(
         409,
-        "PRODUCT_SKU_ALREADY_EXISTS",
-        "Product SKU is already registered.",
+        "PRODUCT_CATEGORY_INACTIVE",
+        "This product is linked to an inactive category. Assign it to an active category before updating it.",
       );
     }
 
-    normalizedInput.sku = normalizedSku;
-  }
+    const normalizedInput: UpdateProductInput = {};
 
-  if (input.name !== undefined) {
-    normalizedInput.name = input.name.trim();
-  }
+    if (input.categoryId !== undefined) {
+      normalizedInput.categoryId = input.categoryId;
+    }
 
-  if (input.description !== undefined) {
-    normalizedInput.description = input.description?.trim() || null;
-  }
+    if (input.sku !== undefined) {
+      const normalizedSku = input.sku.trim().toUpperCase();
 
-  if (input.unitPrice !== undefined) {
-    normalizedInput.unitPrice = input.unitPrice;
-  }
+      const existingProduct = await findProductBySku(normalizedSku, client);
 
-  try {
-    const updatedProduct = await updateProduct(id, normalizedInput);
+      if (existingProduct && existingProduct.id !== id) {
+        throw new AppError(
+          409,
+          "PRODUCT_SKU_ALREADY_EXISTS",
+          "Product SKU is already registered.",
+        );
+      }
+
+      normalizedInput.sku = normalizedSku;
+    }
+
+    if (input.name !== undefined) {
+      normalizedInput.name = input.name.trim();
+    }
+
+    if (input.description !== undefined) {
+      normalizedInput.description = input.description?.trim() || null;
+    }
+
+    if (input.unitPrice !== undefined) {
+      normalizedInput.unitPrice = input.unitPrice;
+    }
+
+    const updatedProduct = await updateProduct(
+      client,
+      id,
+      normalizedInput,
+    );
 
     if (!updatedProduct) {
       throw new AppError(404, "PRODUCT_NOT_FOUND", "Product not found.");
     }
 
+    await client.query("COMMIT");
+
     return toPublicProduct(updatedProduct);
   } catch (error: unknown) {
-    // Handle duplicate SKU race conditions.
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original error if rollback also fails.
+    }
+
     if (hasPostgresErrorCode(error, "23505")) {
       throw new AppError(
         409,
@@ -210,6 +263,8 @@ export async function updateExistingProduct(
     }
 
     throw error;
+  } finally {
+    client.release();
   }
 }
 
@@ -245,6 +300,21 @@ async function updateProductActiveState(
     if (!currentProduct) {
       throw new AppError(404, "PRODUCT_NOT_FOUND", "Product not found.");
     }
+
+    if (isActive && !currentProduct.is_active) {
+  const categoryIsActive = await lockActiveCategoryForProduct(
+    client,
+    currentProduct.category_id,
+  );
+
+  if (!categoryIsActive) {
+    throw new AppError(
+      409,
+      "PRODUCT_CATEGORY_INACTIVE",
+      "Cannot reactivate this product because its category is inactive. Reactivate the category first.",
+    );
+  }
+}
 
     if (currentProduct.is_active === isActive) {
       if (!isActive) {

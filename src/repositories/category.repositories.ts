@@ -6,6 +6,7 @@ import type {
   UpdateCategoryInput,
 } from "../types/category.types";
 import type { PaginatedRecords } from "../types/common.types";
+import type { PoolClient } from "pg";
 
 /**
  * Retrieve active categories with pagination.
@@ -79,6 +80,67 @@ export async function findCategoryById(
   );
 
   return result.rows[0] ?? null;
+}
+/**
+ * Lock a category while evaluating its lifecycle transition.
+ */
+export async function lockCategoryForLifecycle(
+  client: PoolClient,
+  id: string,
+): Promise<CategoryRecord | null> {
+  const result = await client.query<CategoryRecord>(
+    `SELECT
+       id,
+       name,
+       description,
+       is_active,
+       created_at,
+       updated_at
+     FROM categories
+     WHERE id = $1
+     FOR UPDATE`,
+    [id],
+  );
+
+  return result.rows[0] ?? null;
+}
+
+/**
+ * Lock an active category while a product is created,
+ * moved to the category, or reactivated.
+ */
+export async function lockActiveCategoryForProduct(
+  client: PoolClient,
+  id: string,
+): Promise<boolean> {
+  const result = await client.query<{ id: string }>(
+    `SELECT id
+     FROM categories
+     WHERE id = $1
+       AND is_active = TRUE
+     FOR SHARE`,
+    [id],
+  );
+
+  return result.rowCount === 1;
+}
+
+/**
+ * Count active products assigned to a category.
+ */
+export async function countActiveProductsByCategory(
+  client: PoolClient,
+  categoryId: string,
+): Promise<number> {
+  const result = await client.query<{ total: string }>(
+    `SELECT COUNT(*)::text AS total
+     FROM products
+     WHERE category_id = $1
+       AND is_active = TRUE`,
+    [categoryId],
+  );
+
+  return Number(result.rows[0]?.total ?? 0);
 }
 
 /**
@@ -175,9 +237,10 @@ export async function updateCategory(
  * Deactivate a category without physically deleting it.
  */
 export async function deactivateCategory(
+  client: PoolClient,
   id: string,
 ): Promise<CategoryRecord | null> {
-  const result = await pool.query<CategoryRecord>(
+  const result = await client.query<CategoryRecord>(
     `UPDATE categories
      SET is_active = FALSE
      WHERE id = $1

@@ -117,8 +117,11 @@ export async function findProductById(
  */
 export async function findProductBySku(
   sku: string,
+  client?: PoolClient,
 ): Promise<ProductRecord | null> {
-  const result = await pool.query<ProductRecord>(
+  const executor = client ?? pool;
+
+  const result = await executor.query<ProductRecord>(
     `SELECT
        id,
        category_id,
@@ -141,9 +144,10 @@ export async function findProductBySku(
  * Create a new product.
  */
 export async function createProduct(
+  client: PoolClient,
   input: CreateProductInput,
 ): Promise<ProductRecord> {
-  const result = await pool.query<ProductRecord>(
+  const result = await client.query<ProductRecord>(
     `INSERT INTO products (
        category_id,
        sku,
@@ -179,6 +183,7 @@ export async function createProduct(
  * Returns null if the product does not exist.
  */
 export async function updateProduct(
+  client: PoolClient,
   id: string,
   input: UpdateProductInput,
 ): Promise<ProductRecord | null> {
@@ -216,7 +221,7 @@ export async function updateProduct(
 
   values.push(id);
 
-  const result = await pool.query<ProductRecord>(
+  const result = await client.query<ProductRecord>(
     `UPDATE products
      SET ${assignments.join(", ")}
      WHERE id = $${values.length}
