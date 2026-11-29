@@ -10,14 +10,13 @@ import type {
 import type { PaginatedRecords } from "../types/common.types";
 
 /**
- * Retrieve all active products.
- */
-/**
- * Retrieve active products with pagination.
- */
-/**
  * Retrieve active products with pagination and optional search.
  */
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[!%_]/g, "!$&");
+}
+
 export async function findAllActiveProducts(
   query: ProductListQuery,
 ): Promise<PaginatedRecords<ProductRecord>> {
@@ -34,7 +33,9 @@ async function findProductsByStatus(
   query: ProductListQuery,
   isActive: boolean,
 ): Promise<PaginatedRecords<ProductRecord>> {
-  const search = query.search ?? null;
+  const search = query.search
+  ? escapeLikePattern(query.search)
+  : null;
   const categoryId = query.categoryId ?? null;
 
   const countResult = await pool.query<{ total: string }>(
@@ -42,11 +43,11 @@ async function findProductsByStatus(
      FROM products
      WHERE is_active = $1
        AND ($2::bigint IS NULL OR category_id = $2::bigint)
-       AND (
-         $3::text IS NULL
-         OR name ILIKE '%' || $3 || '%'
-         OR sku ILIKE '%' || $3 || '%'
-       )`,
+      AND (
+  $3::text IS NULL
+  OR name ILIKE '%' || $3 || '%' ESCAPE '!'
+  OR sku ILIKE '%' || $3 || '%' ESCAPE '!'
+)`,
     [isActive, categoryId, search],
   );
 
@@ -68,8 +69,8 @@ async function findProductsByStatus(
      AND ($2::bigint IS NULL OR p.category_id = $2::bigint)
      AND (
        $3::text IS NULL
-       OR p.name ILIKE '%' || $3 || '%'
-       OR p.sku ILIKE '%' || $3 || '%'
+       OR p.name ILIKE '%' || $3 || '%' ESCAPE '!'
+       OR p.sku ILIKE '%' || $3 || '%' ESCAPE '!'
      )
    ORDER BY p.name ASC, p.id ASC
    LIMIT $4 OFFSET $5`,

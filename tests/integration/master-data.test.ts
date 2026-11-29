@@ -924,6 +924,86 @@ test("product list supports case-insensitive search by name and SKU", async () =
   assert.equal(emptySearchBody.data.products.length, 0);
 });
 
+test("product search treats LIKE wildcard characters as literals", async () => {
+  const category = await createCategoryFixture();
+  const uniquePart = runId.slice(0, 8);
+
+  async function createProductFixture(sku: string, name: string) {
+    const response = await request(app)
+      .post("/api/v1/products")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        categoryId: category.id,
+        sku,
+        name,
+        unitPrice: "25000",
+      });
+
+    expectStatus(response, 201);
+
+    const product = getResource<ProductResource>(response, "product");
+    createdProductIds.push(product.id);
+
+    return product;
+  }
+
+  const percentTarget = await createProductFixture(
+    `PCT-${uniquePart}-A`,
+    `Percent 100% Item! ${uniquePart}`,
+  );
+
+  await createProductFixture(
+    `PCT-${uniquePart}-B`,
+    `Percent 100x Item! ${uniquePart}`,
+  );
+
+  const percentResponse = await request(app)
+    .get("/api/v1/products")
+    .query({ search: `100% Item! ${uniquePart}` })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(percentResponse, 200);
+
+  const percentBody = percentResponse.body as {
+    data?: {
+      products?: ProductResource[];
+      total?: number;
+    };
+  };
+
+  assert.ok(percentBody.data?.products);
+  assert.equal(percentBody.data.total, 1);
+  assert.equal(percentBody.data.products[0].id, percentTarget.id);
+
+  const underscoreTarget = await createProductFixture(
+    `UND_${uniquePart}`,
+    `Underscore target ${uniquePart}`,
+  );
+
+  await createProductFixture(
+    `UNDX${uniquePart}`,
+    `Underscore alternative ${uniquePart}`,
+  );
+
+  const underscoreResponse = await request(app)
+    .get("/api/v1/products")
+    .query({ search: `UND_${uniquePart}` })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(underscoreResponse, 200);
+
+  const underscoreBody = underscoreResponse.body as {
+    data?: {
+      products?: ProductResource[];
+      total?: number;
+    };
+  };
+
+  assert.ok(underscoreBody.data?.products);
+  assert.equal(underscoreBody.data.total, 1);
+  assert.equal(underscoreBody.data.products[0].id, underscoreTarget.id);
+});
+
 test("product list filters category before search, count, and pagination", async () => {
   const category = await createCategoryFixture();
   const otherCategory = await createCategoryFixture();

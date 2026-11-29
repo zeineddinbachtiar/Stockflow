@@ -125,7 +125,7 @@ export default function CustomerFormDialog({
       }
     >
       <form id="customer-form" onSubmit={handleSubmit}>
-        <div className="grid gap-5 p-6 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           {(validationError || submitError) && (
             <div
               role="alert"

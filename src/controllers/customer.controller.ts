@@ -1,8 +1,8 @@
 import type { RequestHandler } from "express";
 
 import { parsePositiveBigIntId } from "../utils/route-params";
+import { parseQueryOrThrow } from "../utils/query-validation";
 
-import { AppError } from "../errors/app-error";
 import { paginationQuerySchema } from "../validators/common.validator";
 
 import {
@@ -23,29 +23,13 @@ import type {
 function getCustomerId(param: unknown): string {
   return parsePositiveBigIntId(param, "INVALID_CUSTOMER_ID", "Customer");
 }
-
-/**
- * GET /api/v1/customers
- */
 /**
  * GET /api/v1/customers
  */
 export const listCustomers: RequestHandler = async (req, res) => {
-  const parsed = paginationQuerySchema.safeParse(req.query);
+    const query = parseQueryOrThrow(paginationQuerySchema, req.query);
 
-  if (!parsed.success) {
-    throw new AppError(
-      400,
-      "VALIDATION_ERROR",
-      "Request validation failed.",
-      parsed.error.issues.map((issue) => ({
-        field: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
-    );
-  }
-
-  const result = await getAllCustomers(parsed.data);
+    const result = await getAllCustomers(query);
 
   res.status(200).json({
     status: "success",

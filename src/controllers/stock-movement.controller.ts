@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 
 import { AppError } from "../errors/app-error";
 import { parsePositiveBigIntId } from "../utils/route-params";
+import { parseQueryOrThrow } from "../utils/query-validation";
 
 import {
   getAllStockMovements,
@@ -27,21 +28,12 @@ function getMovementId(param: unknown): string {
  * GET /api/v1/stock-movements
  */
 export const listStockMovements: RequestHandler = async (req, res) => {
-  const parsed = stockMovementQuerySchema.safeParse(req.query);
+    const query: StockMovementQuery = parseQueryOrThrow(
+    stockMovementQuerySchema,
+    req.query,
+  );
 
-  if (!parsed.success) {
-    throw new AppError(
-      400,
-      "VALIDATION_ERROR",
-      "Request validation failed.",
-      parsed.error.issues.map((issue) => ({
-        field: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
-    );
-  }
 
-  const query: StockMovementQuery = parsed.data;
 
   const result = await getAllStockMovements(query);
 

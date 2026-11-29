@@ -607,7 +607,7 @@ export default function InventoryPage() {
                   </span>{" "}
                   to{" "}
                   <span className="font-semibold text-slate-700">
-                    {Math.min(offset + PAGE_SIZE, total)}
+                    {offset + inventory.length}
                   </span>{" "}
                   of{" "}
                   <span className="font-semibold text-slate-700">{total}</span>{" "}

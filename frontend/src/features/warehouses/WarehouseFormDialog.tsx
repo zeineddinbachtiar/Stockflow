@@ -108,7 +108,7 @@ export default function WarehouseFormDialog({
       }
     >
       <form id="warehouse-form" onSubmit={handleSubmit}>
-        <div className="space-y-5 p-6">
+        <div className="space-y-5">
           {(validationError || submitError) && (
             <div
               role="alert"

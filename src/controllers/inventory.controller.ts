@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from "express";
 
 import { AppError } from "../errors/app-error";
 import { parsePositiveBigIntId } from "../utils/route-params";
+import { parseQueryOrThrow } from "../utils/query-validation";
 
 import {
   adjustStock,
@@ -47,21 +48,10 @@ function getPerformedBy(req: Request): string {
  * GET /api/v1/inventory
  */
 export const listInventory: RequestHandler = async (req, res) => {
-  const parsed = inventoryQuerySchema.safeParse(req.query);
-
-  if (!parsed.success) {
-    throw new AppError(
-      400,
-      "VALIDATION_ERROR",
-      "Request validation failed.",
-      parsed.error.issues.map((issue) => ({
-        field: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
-    );
-  }
-
-  const query: InventoryQuery = parsed.data;
+    const query: InventoryQuery = parseQueryOrThrow(
+    inventoryQuerySchema,
+    req.query,
+  );
 
   const result = await getAllInventory(query);
 

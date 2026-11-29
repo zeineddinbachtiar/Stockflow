@@ -246,7 +246,7 @@ export default function OrderFormDialog({
       }
     >
       <form id="order-form" onSubmit={submit}>
-        <div className="space-y-5 p-6">
+        <div className="space-y-5">
           {(validationError || submitError) && (
             <div
               role="alert"

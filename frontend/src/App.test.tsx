@@ -392,5 +392,17 @@ describe("App routing integration", () => {
         name: "Page not found",
       }),
     ).toBeInTheDocument();
+
+    expect(
+  screen.getByRole("heading", {
+    name: "Check the page address",
+  }),
+).toBeInTheDocument();
+
+expect(
+  screen.getByText(
+    /Use the sidebar navigation to open an available StockFlow section/,
+  ),
+).toBeInTheDocument();
   });
 });

@@ -506,7 +506,7 @@ export default function StockMovementsPage() {
                   </span>{" "}
                   to{" "}
                   <span className="font-semibold text-slate-700">
-                    {Math.min(offset + PAGE_SIZE, total)}
+                    {offset + movements.length}
                   </span>{" "}
                   of{" "}
                   <span className="font-semibold text-slate-700">{total}</span>{" "}

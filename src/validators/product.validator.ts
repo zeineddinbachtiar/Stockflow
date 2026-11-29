@@ -1,23 +1,12 @@
 import { z } from "zod";
-import { paginationQuerySchema } from "./common.validator";
+import {
+  createPositiveBigIntIdSchema,
+  paginationQuerySchema,
+} from "./common.validator";
 
-// PostgreSQL BIGINT maximum value.
-const MAX_BIGINT = 9223372036854775807n;
-
-/**
- * Validate a positive PostgreSQL BIGINT ID represented as a string.
- */
-const positiveIdSchema = z
-  .string()
-  .trim()
-  .regex(/^[1-9]\d*$/, "ID must be a positive integer.")
-  .refine((value) => {
-    try {
-      return BigInt(value) <= MAX_BIGINT;
-    } catch {
-      return false;
-    }
-  }, "ID exceeds the maximum supported value.");
+const positiveIdSchema = createPositiveBigIntIdSchema({
+  range: "ID exceeds the maximum supported value.",
+});
 
 /**
  * Validate SKU.

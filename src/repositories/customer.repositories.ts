@@ -9,9 +9,6 @@ import type {
 } from "../types/customer.types";
 
 /**
- * Retrieve all customers.
- */
-/**
  * Retrieve all customers with pagination.
  */
 export async function findAllCustomers(

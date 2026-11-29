@@ -128,7 +128,7 @@ export default function ProductFormDialog({
       }
     >
       <form id="product-form" onSubmit={handleSubmit}>
-        <div className="space-y-5 p-6">
+        <div className="space-y-5">
           {(validationError || submitError) && (
             <div
               role="alert"

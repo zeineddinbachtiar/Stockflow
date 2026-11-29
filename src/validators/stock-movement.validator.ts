@@ -1,18 +1,9 @@
 import { z } from "zod";
+import { createPositiveBigIntIdSchema } from "./common.validator";
 
-const MAX_BIGINT = 9223372036854775807n;
-
-const positiveIdSchema = z
-  .string()
-  .trim()
-  .regex(/^[1-9]\d*$/, "ID must be a positive integer.")
-  .refine((value) => {
-    try {
-      return BigInt(value) <= MAX_BIGINT;
-    } catch {
-      return false;
-    }
-  }, "ID exceeds the maximum supported value.");
+const positiveIdSchema = createPositiveBigIntIdSchema({
+  range: "ID exceeds the maximum supported value.",
+});
 
 const movementTypeSchema = z.enum([
   "RECEIPT",

@@ -2,6 +2,8 @@ import type { Request, Response } from "express";
 
 import { AppError } from "../errors/app-error";
 import { parsePositiveBigIntId } from "../utils/route-params";
+import { parseQueryOrThrow } from "../utils/query-validation";
+
 
 import {
   cancelOrder,
@@ -61,21 +63,9 @@ export async function listOrders(
 ): Promise<Response> {
   const actor = getActor(req);
 
-  const parsed = orderQuerySchema.safeParse(req.query);
+  const query = parseQueryOrThrow(orderQuerySchema, req.query);
 
-  if (!parsed.success) {
-    throw new AppError(
-      400,
-      "VALIDATION_ERROR",
-      "Request validation failed.",
-      parsed.error.issues.map((issue) => ({
-        field: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
-    );
-  }
-
-  const result = await getAllOrders(parsed.data as OrderQuery, actor);
+  const result = await getAllOrders(query as OrderQuery, actor);
 
   return res.status(200).json({
     status: "success",

@@ -33,10 +33,6 @@ function toPublicCustomer(customer: CustomerRecord): PublicCustomer {
     updatedAt: customer.updated_at,
   };
 }
-
-/**
- * Retrieve all customers.
- */
 /**
  * Retrieve all customers with pagination.
  */

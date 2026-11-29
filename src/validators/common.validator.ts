@@ -3,20 +3,38 @@ import { z } from "zod";
 // Maximum signed BIGINT value supported by PostgreSQL.
 const MAX_POSTGRES_BIGINT = 9223372036854775807n;
 
+interface PositiveBigIntIdSchemaMessages {
+  format?: string;
+  range?: string;
+}
+
 /**
- * Validates a positive PostgreSQL BIGINT ID represented as a string.
+ * Creates a validator for positive PostgreSQL BIGINT IDs.
+ * Messages can be customized to preserve existing API validation responses.
  */
-export const positiveBigIntIdSchema = z
-  .string()
-  .trim()
-  .regex(/^[1-9]\d*$/, "ID must be a positive integer.")
-  .refine((value) => {
-    try {
-      return BigInt(value) <= MAX_POSTGRES_BIGINT;
-    } catch {
-      return false;
-    }
-  }, "ID exceeds the maximum supported BIGINT value.");
+export function createPositiveBigIntIdSchema(
+  messages: PositiveBigIntIdSchemaMessages = {},
+) {
+  return z
+    .string()
+    .trim()
+    .regex(
+      /^[1-9]\d*$/,
+      messages.format ?? "ID must be a positive integer.",
+    )
+    .refine((value) => {
+      try {
+        return BigInt(value) <= MAX_POSTGRES_BIGINT;
+      } catch {
+        return false;
+      }
+    }, messages.range ?? "ID exceeds the maximum supported BIGINT value.");
+}
+
+/**
+ * Default validator used for PostgreSQL BIGINT route parameters.
+ */
+export const positiveBigIntIdSchema = createPositiveBigIntIdSchema();
 
 /**
  * Validate pagination query parameters.

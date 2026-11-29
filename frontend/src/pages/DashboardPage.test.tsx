@@ -6,7 +6,10 @@ import userEvent from "@testing-library/user-event";
 
 import { server } from "../test/mocks/server";
 import { renderWithProviders } from "../test/renderWithProviders";
-import type { DashboardData } from "../features/dashboard/dashboard.api";
+import type {
+  DashboardInventoryItem,
+  DashboardOrder,
+} from "../features/dashboard/dashboard.api";
 import DashboardPage from "./DashboardPage";
 
 const API_URL = (
@@ -68,7 +71,16 @@ const recentOrders = [
   },
 ];
 
-const defaultData: DashboardData = {
+interface DashboardFixtureData {
+  totalProducts: number;
+  totalWarehouses: number;
+  lowStockTotal: number;
+  draftOrderTotal: number;
+  lowStockItems: DashboardInventoryItem[];
+  recentOrders: DashboardOrder[];
+}
+
+const defaultData: DashboardFixtureData = {
   totalProducts: 42,
   totalWarehouses: 3,
   lowStockTotal: 7,
@@ -83,12 +95,12 @@ const success = <T,>(data: T) => ({
 });
 
 interface DashboardHandlerOptions {
-  data?: Partial<DashboardData>;
+  data?: Partial<DashboardFixtureData>;
   failFirstInventory?: boolean;
 }
 
 function installDashboardHandlers(options: DashboardHandlerOptions = {}) {
-  const data: DashboardData = {
+  const data: DashboardFixtureData = {
     ...defaultData,
     ...options.data,
   };

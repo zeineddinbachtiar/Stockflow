@@ -548,7 +548,7 @@ export default function WarehousesPage() {
                   </span>{" "}
                   to{" "}
                   <span className="font-semibold text-slate-700">
-                    {Math.min(offset + PAGE_SIZE, total)}
+                    {offset + warehouses.length}
                   </span>{" "}
                   of{" "}
                   <span className="font-semibold text-slate-700">{total}</span>{" "}

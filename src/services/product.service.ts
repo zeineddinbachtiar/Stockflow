@@ -61,10 +61,6 @@ async function ensureActiveCategory(
     throw new AppError(404, "CATEGORY_NOT_FOUND", "Active category not found.");
   }
 }
-
-/**
- * Retrieve all active products.
- */
 /**
  * Retrieve active products with pagination.
  */

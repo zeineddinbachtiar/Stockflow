@@ -210,24 +210,6 @@ export async function lockCustomer(
   return result.rowCount === 1;
 }
 
-export async function lockActiveWarehouse(
-  client: PoolClient,
-  warehouseId: string,
-): Promise<boolean> {
-  const result = await client.query(
-    `
-      SELECT id
-      FROM warehouses
-      WHERE id = $1
-        AND is_active = TRUE
-      FOR SHARE
-    `,
-    [warehouseId],
-  );
-
-  return result.rowCount === 1;
-}
-
 export interface ActiveProductPrice {
   id: string;
   unit_price: string;

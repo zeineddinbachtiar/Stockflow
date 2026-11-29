@@ -159,22 +159,17 @@ export async function updateExistingCategory(
 
     return toPublicCategory(updatedCategory);
   } catch (error: unknown) {
-    // Handle duplicate-name race conditions.
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "23505"
-    ) {
-      throw new AppError(
-        409,
-        "CATEGORY_ALREADY_EXISTS",
-        "Category name is already registered.",
-      );
-    }
-
-    throw error;
+  // Handle duplicate-name race conditions.
+  if (hasPostgresErrorCode(error, "23505")) {
+    throw new AppError(
+      409,
+      "CATEGORY_ALREADY_EXISTS",
+      "Category name is already registered.",
+    );
   }
+
+  throw error;
+}
 }
 
 /**

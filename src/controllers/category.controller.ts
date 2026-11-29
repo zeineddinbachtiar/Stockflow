@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 
 import { parsePositiveBigIntId } from "../utils/route-params";
+import { parseQueryOrThrow } from "../utils/query-validation";
 
 import {
   createNewCategory,
@@ -30,21 +31,9 @@ function getCategoryId(param: unknown): string {
  */
 
 export const listCategories: RequestHandler = async (req, res) => {
-  const parsed = categoryListQuerySchema.safeParse(req.query);
+    const query = parseQueryOrThrow(categoryListQuerySchema, req.query);
 
-  if (!parsed.success) {
-    throw new AppError(
-      400,
-      "VALIDATION_ERROR",
-      "Request validation failed.",
-      parsed.error.issues.map((issue) => ({
-        field: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
-    );
-  }
-
-  if (parsed.data.status === "inactive" && req.user?.role !== "ADMIN") {
+  if (query.status === "inactive" && req.user?.role !== "ADMIN") {
     throw new AppError(
       403,
       "FORBIDDEN",
@@ -52,7 +41,8 @@ export const listCategories: RequestHandler = async (req, res) => {
     );
   }
 
-  const result = await getAllCategories(parsed.data);
+  const result = await getAllCategories(query);
+
 
   res.status(200).json({
     status: "success",

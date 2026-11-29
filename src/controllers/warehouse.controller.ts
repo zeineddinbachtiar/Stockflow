@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 
 import { parsePositiveBigIntId } from "../utils/route-params";
+import { parseQueryOrThrow } from "../utils/query-validation";
 
 import { AppError } from "../errors/app-error";
 import { warehouseListQuerySchema } from "../validators/warehouse.validator";
@@ -30,21 +31,9 @@ function getWarehouseId(param: unknown): string {
  * GET /api/v1/warehouses
  */
 export const listWarehouses: RequestHandler = async (req, res) => {
-  const parsed = warehouseListQuerySchema.safeParse(req.query);
+    const query = parseQueryOrThrow(warehouseListQuerySchema, req.query);
 
-  if (!parsed.success) {
-    throw new AppError(
-      400,
-      "VALIDATION_ERROR",
-      "Request validation failed.",
-      parsed.error.issues.map((issue) => ({
-        field: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
-    );
-  }
-
-  if (parsed.data.status === "inactive" && req.user?.role !== "ADMIN") {
+  if (query.status === "inactive" && req.user?.role !== "ADMIN") {
     throw new AppError(
       403,
       "FORBIDDEN",
@@ -52,7 +41,7 @@ export const listWarehouses: RequestHandler = async (req, res) => {
     );
   }
 
-  const result = await getAllWarehouses(parsed.data);
+  const result = await getAllWarehouses(query);
 
   res.status(200).json({
     status: "success",

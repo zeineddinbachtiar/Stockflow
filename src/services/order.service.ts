@@ -28,7 +28,6 @@ import {
   insertOrderItem,
   insertOrderStockMovement,
   lockActiveProducts,
-  lockActiveWarehouse,
   lockCustomer,
   lockOrderInventoryBalance,
   lockProductsRegardlessOfStatus,
@@ -38,6 +37,8 @@ import {
   updateDraftOrder,
   updateOrderInventoryQuantity,
 } from "../repositories/order.repositories";
+
+import { lockActiveWarehouse } from "../repositories/warehouse.repositories";
 
 const MAX_INTEGER = 2147483647;
 
@@ -352,11 +353,16 @@ export async function createOrder(
 
     await client.query("COMMIT");
   } catch (error) {
+  try {
     await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
+  } catch {
+    // Preserve the original transaction error if rollback also fails.
   }
+
+  throw error;
+} finally {
+  client.release();
+}
 
   const result = await findOrderById(orderId);
 
@@ -455,11 +461,16 @@ export async function updateOrder(
 
     await client.query("COMMIT");
   } catch (error) {
+  try {
     await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
+  } catch {
+    // Preserve the original transaction error if rollback also fails.
   }
+
+  throw error;
+} finally {
+  client.release();
+}
 
   const result = await findOrderById(orderId);
 
@@ -592,11 +603,16 @@ export async function confirmOrder(
 
     await client.query("COMMIT");
   } catch (error) {
+  try {
     await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
+  } catch {
+    // Preserve the original transaction error if rollback also fails.
   }
+
+  throw error;
+} finally {
+  client.release();
+}
 
   const result = await findOrderById(orderId);
 
@@ -738,11 +754,16 @@ export async function cancelOrder(
       throw createOrderError("INVALID_ORDER_STATUS");
     }
   } catch (error) {
+  try {
     await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
+  } catch {
+    // Preserve the original transaction error if rollback also fails.
   }
+
+  throw error;
+} finally {
+  client.release();
+}
 
   const result = await findOrderById(orderId);
 

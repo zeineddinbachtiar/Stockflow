@@ -7,12 +7,12 @@ import {
   findInventoryById,
   findInventoryByIdWithClient,
   lockProduct,
-  lockActiveWarehouse,
   lockInventoryBalance,
   lockProductForInventory,
   updateInventoryQuantity,
   updateInventoryReorderLevel,
 } from "../repositories/inventory.repositories";
+import { lockActiveWarehouse } from "../repositories/warehouse.repositories";
 
 import {
   insertStockMovement,

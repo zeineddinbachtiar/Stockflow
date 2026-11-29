@@ -97,7 +97,7 @@ export default function CategoryFormDialog({
       }
     >
       <form id="category-form" onSubmit={handleSubmit}>
-        <div className="space-y-5 p-6">
+        <div className="space-y-5">
           {(validationError || submitError) && (
             <div
               role="alert"

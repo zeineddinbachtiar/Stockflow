@@ -186,6 +186,28 @@ export async function updateWarehouse(
   return result.rows[0] ?? null;
 }
 
+/**
+ * Lock an active warehouse using a shared row lock.
+ *
+ * This prevents concurrent deactivation while an inventory or
+ * order operation is in progress.
+ */
+export async function lockActiveWarehouse(
+  client: PoolClient,
+  warehouseId: string,
+): Promise<boolean> {
+  const result = await client.query<{ id: string }>(
+    `SELECT id
+     FROM warehouses
+     WHERE id = $1
+       AND is_active = TRUE
+     FOR SHARE`,
+    [warehouseId],
+  );
+
+  return result.rows.length > 0;
+}
+
 export async function lockWarehouseForDeactivation(
   client: PoolClient,
   id: string,

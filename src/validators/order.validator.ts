@@ -1,18 +1,12 @@
 import { z } from "zod";
+import { createPositiveBigIntIdSchema } from "./common.validator";
 
 const MAX_INTEGER = 2147483647;
 
-export const positiveOrderIdSchema = z
-  .string()
-  .trim()
-  .regex(/^[1-9]\d*$/, "ID must be a positive integer")
-  .refine((value) => {
-    try {
-      return BigInt(value) <= 9223372036854775807n;
-    } catch {
-      return false;
-    }
-  }, "ID is outside the BIGINT range");
+export const positiveOrderIdSchema = createPositiveBigIntIdSchema({
+  format: "ID must be a positive integer",
+  range: "ID is outside the BIGINT range",
+});
 
 const orderItemSchema = z
   .object({

@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 
 import { parsePositiveBigIntId } from "../utils/route-params";
+import { parseQueryOrThrow } from "../utils/query-validation";
 
 import {
   createNewProduct,
@@ -25,29 +26,13 @@ import { productListQuerySchema } from "../validators/product.validator";
 function getProductId(param: unknown): string {
   return parsePositiveBigIntId(param, "INVALID_PRODUCT_ID", "Product");
 }
-
-/**
- * GET /api/v1/products
- */
 /**
  * GET /api/v1/products
  */
 export const listProducts: RequestHandler = async (req, res) => {
-  const parsed = productListQuerySchema.safeParse(req.query);
+    const query = parseQueryOrThrow(productListQuerySchema, req.query);
 
-  if (!parsed.success) {
-    throw new AppError(
-      400,
-      "VALIDATION_ERROR",
-      "Request validation failed.",
-      parsed.error.issues.map((issue) => ({
-        field: issue.path.map(String).join("."),
-        message: issue.message,
-      })),
-    );
-  }
-
-  if (parsed.data.status === "inactive" && req.user?.role !== "ADMIN") {
+  if (query.status === "inactive" && req.user?.role !== "ADMIN") {
     throw new AppError(
       403,
       "FORBIDDEN",
@@ -55,7 +40,7 @@ export const listProducts: RequestHandler = async (req, res) => {
     );
   }
 
-  const result = await getAllProducts(parsed.data);
+  const result = await getAllProducts(query);
 
   res.status(200).json({
     status: "success",
