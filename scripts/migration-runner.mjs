@@ -180,10 +180,11 @@ async function applyMigration(client, migration) {
   } catch (error) {
     try {
       await client.query("ROLLBACK");
-    } catch (rollbackError) {
+      } catch (rollbackError) {
       throw new AggregateError(
         [error, rollbackError],
         `Migration ${migration.filename} failed and rollback also failed.`,
+        { cause: rollbackError },
       );
     }
 
@@ -191,6 +192,17 @@ async function applyMigration(client, migration) {
     throw new Error(`Migration ${migration.filename} failed: ${message}`, {
       cause: error,
     });
+  }
+}
+
+async function releaseMigrationLock(client) {
+  const unlockResult = await client.query(
+    "SELECT pg_advisory_unlock($1, $2) AS unlocked",
+    [ADVISORY_LOCK_NAMESPACE, ADVISORY_LOCK_ID],
+  );
+
+  if (unlockResult.rows[0]?.unlocked !== true) {
+    throw new Error("Failed to release the database migration lock.");
   }
 }
 
@@ -206,6 +218,8 @@ export async function runMigrations(
     ADVISORY_LOCK_ID,
   ]);
 
+  const newlyApplied = [];
+
   try {
     const schemaName = await getCurrentSchema(client);
     const { appliedVersions } = await validateMigrationHistory(
@@ -213,8 +227,8 @@ export async function runMigrations(
       migrations,
       schemaName,
     );
+
     const appliedSet = new Set(appliedVersions);
-    const newlyApplied = [];
 
     for (const migration of migrations) {
       if (appliedSet.has(migration.version)) {
@@ -223,20 +237,27 @@ export async function runMigrations(
 
       log(`Applying migration ${migration.filename}...`);
       await applyMigration(client, migration);
+
       appliedSet.add(migration.version);
       newlyApplied.push(migration.version);
+
       log(`Applied migration ${migration.version}.`);
     }
-
-    return newlyApplied;
-  } finally {
-    const unlockResult = await client.query(
-      "SELECT pg_advisory_unlock($1, $2) AS unlocked",
-      [ADVISORY_LOCK_NAMESPACE, ADVISORY_LOCK_ID],
-    );
-
-    if (unlockResult.rows[0]?.unlocked !== true) {
-      throw new Error("Failed to release the database migration lock.");
+  } catch (error) {
+    try {
+      await releaseMigrationLock(client);
+        } catch (unlockError) {
+      throw new AggregateError(
+        [error, unlockError],
+        "Migration execution failed and the database migration lock could not be released.",
+        { cause: unlockError },
+      );
     }
+
+    throw error;
   }
+
+  await releaseMigrationLock(client);
+
+  return newlyApplied;
 }
