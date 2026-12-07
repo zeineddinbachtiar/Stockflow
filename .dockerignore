@@ -10,7 +10,9 @@ coverage
 !.env.example
 
 tests
-scripts
+scripts/*
+!scripts/migrate.mjs
+!scripts/migration-runner.mjs
 
 .vscode
 .idea
