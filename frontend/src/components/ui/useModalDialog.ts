@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 
 interface ModalEntry {
   dialog: HTMLElement;
+  restoreFocus: HTMLElement | null;
 }
 
 interface BackgroundState {
@@ -12,7 +13,7 @@ interface BackgroundState {
 
 const modalStack: ModalEntry[] = [];
 
-let previousBodyOverflow = "";
+let previousBodyOverflow: string | null = null;
 
 const isolatedBackground = new Map<HTMLElement, BackgroundState>();
 
@@ -132,7 +133,7 @@ export default function useModalDialog(
         ? document.activeElement
         : null;
 
-    const entry: ModalEntry = { dialog };
+    const entry: ModalEntry = { dialog, restoreFocus };
 
     if (modalStack.length === 0) {
       previousBodyOverflow = document.body.style.overflow;
@@ -228,7 +229,8 @@ export default function useModalDialog(
       refreshActiveModal();
 
       if (modalStack.length === 0) {
-        document.body.style.overflow = previousBodyOverflow;
+        document.body.style.overflow = previousBodyOverflow ?? "";
+        previousBodyOverflow = null;
       }
 
       if (!wasTopmost) return;
@@ -248,8 +250,8 @@ export default function useModalDialog(
         return;
       }
 
-      if (restoreFocus?.isConnected) {
-        restoreFocus.focus();
+      if (entry.restoreFocus?.isConnected) {
+        entry.restoreFocus.focus();
       }
     };
   }, [dialogRef, enabled]);

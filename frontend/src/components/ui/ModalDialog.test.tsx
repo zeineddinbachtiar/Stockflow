@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import ModalDialog from "./ModalDialog";
 
@@ -77,6 +77,60 @@ function NestedModalHarness() {
   );
 }
 describe("ModalDialog accessibility lifecycle", () => {
+  it("removes the Escape and focusin listeners when unmounted in StrictMode", () => {
+    const onClose = vi.fn();
+    render(
+      <button type="button" data-testid="outside-element">
+        Outside element
+      </button>,
+    );
+    const { unmount } = render(
+      <StrictMode>
+        <ModalDialog title="Unmounted modal" onClose={onClose}>
+          <button type="button">Modal action</button>
+        </ModalDialog>
+      </StrictMode>,
+    );
+
+    const outside = screen.getByTestId("outside-element");
+
+    unmount();
+    outside.focus();
+    fireEvent.focusIn(outside);
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(outside).toHaveFocus();
+  });
+
+  it("moves focus to the first focusable element when opened", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.click(screen.getByRole("button", { name: "Open modal" }));
+
+    expect(screen.getByRole("button", { name: "Close dialog" })).toHaveFocus();
+  });
+
+  it("exposes complete dialog semantics when a description is provided", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.click(screen.getByRole("button", { name: "Open modal" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Accessible modal" });
+
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveAttribute("aria-labelledby");
+    expect(dialog).toHaveAttribute("aria-describedby");
+    expect(
+      document.getElementById(dialog.getAttribute("aria-describedby")!),
+    ).toHaveTextContent("Modal description");
+    expect(
+      screen.getByRole("button", { name: "Close dialog" }),
+    ).toHaveAccessibleName("Close dialog");
+  });
+
   it("closes when the backdrop is pressed while close is enabled", async () => {
     const user = userEvent.setup();
     render(<Harness />);
@@ -129,6 +183,51 @@ describe("ModalDialog accessibility lifecycle", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("keeps the modal lifecycle correct under React.StrictMode", async () => {
+    const user = userEvent.setup();
+    document.body.style.overflow = "auto";
+    const { unmount } = render(
+      <StrictMode>
+        <Harness />
+      </StrictMode>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "Open modal" });
+
+    await user.click(trigger);
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("hidden");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("auto");
+    expect(document.activeElement).toBe(trigger);
+
+    await user.click(trigger);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    unmount();
+
+    expect(document.body.style.overflow).toBe("auto");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.body.style.overflow).toBe("auto");
+  });
+
+  it("restores the body's previous overflow value", async () => {
+    const user = userEvent.setup();
+    document.body.style.overflow = "scroll";
+    render(<Harness />);
+
+    await user.click(screen.getByRole("button", { name: "Open modal" }));
+    expect(document.body.style.overflow).toBe("hidden");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(document.body.style.overflow).toBe("scroll");
+  });
+
   it("traps Tab navigation at both ends", async () => {
     const user = userEvent.setup();
     render(<Harness />);
@@ -169,6 +268,20 @@ describe("ModalDialog accessibility lifecycle", () => {
     trigger.focus();
 
     expect(document.activeElement).toBe(close);
+  });
+
+  it("removes document listeners when unmounted", async () => {
+    const user = userEvent.setup();
+    document.body.style.overflow = "";
+    const { unmount } = render(<Harness />);
+
+    await user.click(screen.getByRole("button", { name: "Open modal" }));
+    unmount();
+
+    expect(document.body.style.overflow).toBe("");
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.focusIn(document.body);
+    expect(document.body).toHaveFocus();
   });
 
   it("isolates background content and restores its original attributes", async () => {
@@ -267,6 +380,7 @@ describe("ModalDialog accessibility lifecycle", () => {
 
   it("supports nested modals without closing the parent", async () => {
     const user = userEvent.setup();
+    document.body.style.overflow = "";
     render(<NestedModalHarness />);
 
     const parentTrigger = screen.getByRole("button", {
@@ -291,6 +405,8 @@ describe("ModalDialog accessibility lifecycle", () => {
       screen.queryByRole("dialog", { name: "Nested modal" }),
     ).not.toBeInTheDocument();
 
+    expect(document.body.style.overflow).toBe("hidden");
+
     expect(
       screen.getByRole("dialog", { name: "Parent modal" }),
     ).toBeInTheDocument();
@@ -300,6 +416,7 @@ describe("ModalDialog accessibility lifecycle", () => {
     fireEvent.keyDown(document, { key: "Escape" });
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe("");
     expect(document.activeElement).toBe(parentTrigger);
   });
   it("restores focus to the parent when a nested modal trigger is removed", async () => {

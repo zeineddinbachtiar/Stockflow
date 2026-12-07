@@ -31,8 +31,9 @@ export default function ModalDialog({
   const titleId = useId();
   const descriptionId = useId();
   const resolvedTitleId = labelledBy ?? titleId;
-  const resolvedDescriptionId =
-    describedBy ?? (description ? descriptionId : undefined);
+  const resolvedDescriptionId = description
+    ? (describedBy ?? descriptionId)
+    : undefined;
   useModalDialog(dialogRef, onClose, true, closeDisabled);
 
   return (
