@@ -1445,6 +1445,7 @@ test("warehouse list applies default pagination and rejects invalid parameters",
     "offset=-1",
     "offset=1.5",
     "offset=1000001",
+    "status=archived",
   ];
 
   for (const query of invalidQueries) {

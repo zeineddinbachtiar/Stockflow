@@ -442,6 +442,46 @@ describe("WarehousesPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("supports pagination within inactive warehouses", async () => {
+    const user = userEvent.setup();
+    const records = Array.from({ length: 11 }, (_, index) => ({
+      ...warehouse,
+      id: `inactive-warehouse-${index + 1}`,
+      code: `INACTIVE-${index + 1}`,
+      name: `Inactive Warehouse ${index + 1}`,
+      isActive: false,
+    }));
+
+    installWarehouseHandlers(records);
+    renderWithProviders(<WarehousesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Inactive" }));
+
+    expect(await screen.findByText("Inactive Warehouse 1")).toBeInTheDocument();
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(
+      await screen.findByText("Inactive Warehouse 11"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+  });
+
+  it("displays an empty state when no inactive warehouses exist", async () => {
+    const user = userEvent.setup();
+    installWarehouseHandlers([]);
+
+    renderWithProviders(<WarehousesPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Inactive" }));
+
+    expect(await screen.findByText("No warehouses found")).toBeInTheDocument();
+    expect(
+      screen.getByText("There are no inactive warehouses."),
+    ).toBeInTheDocument();
+  });
+
   it.each(["WAREHOUSE_STAFF", "SALES_STAFF"] as const)(
     "%s cannot browse or reactivate inactive warehouses",
     async (role) => {
