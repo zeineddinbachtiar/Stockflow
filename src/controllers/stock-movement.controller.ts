@@ -28,12 +28,10 @@ function getMovementId(param: unknown): string {
  * GET /api/v1/stock-movements
  */
 export const listStockMovements: RequestHandler = async (req, res) => {
-    const query: StockMovementQuery = parseQueryOrThrow(
+  const query: StockMovementQuery = parseQueryOrThrow(
     stockMovementQuerySchema,
     req.query,
   );
-
-
 
   const result = await getAllStockMovements(query);
 

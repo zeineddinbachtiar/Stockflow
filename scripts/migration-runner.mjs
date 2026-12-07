@@ -180,7 +180,7 @@ async function applyMigration(client, migration) {
   } catch (error) {
     try {
       await client.query("ROLLBACK");
-      } catch (rollbackError) {
+    } catch (rollbackError) {
       throw new AggregateError(
         [error, rollbackError],
         `Migration ${migration.filename} failed and rollback also failed.`,
@@ -246,7 +246,7 @@ export async function runMigrations(
   } catch (error) {
     try {
       await releaseMigrationLock(client);
-        } catch (unlockError) {
+    } catch (unlockError) {
       throw new AggregateError(
         [error, unlockError],
         "Migration execution failed and the database migration lock could not be released.",

@@ -25,17 +25,17 @@ export default function PlaceholderPage({
 
       <section className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 text-center">
         <div className="rounded-2xl bg-blue-50 p-4 text-blue-600">
-  <FileQuestion size={32} strokeWidth={1.6} />
-</div>
+          <FileQuestion size={32} strokeWidth={1.6} />
+        </div>
 
         <h2 className="mt-5 text-base font-semibold text-slate-800">
-  Check the page address
-</h2>
+          Check the page address
+        </h2>
 
-<p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
-  The URL may be incorrect or the page may have moved. Use the sidebar
-  navigation to open an available StockFlow section.
-</p>
+        <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
+          The URL may be incorrect or the page may have moved. Use the sidebar
+          navigation to open an available StockFlow section.
+        </p>
       </section>
     </div>
   );

@@ -31,7 +31,7 @@ function getCategoryId(param: unknown): string {
  */
 
 export const listCategories: RequestHandler = async (req, res) => {
-    const query = parseQueryOrThrow(categoryListQuerySchema, req.query);
+  const query = parseQueryOrThrow(categoryListQuerySchema, req.query);
 
   if (query.status === "inactive" && req.user?.role !== "ADMIN") {
     throw new AppError(
@@ -42,7 +42,6 @@ export const listCategories: RequestHandler = async (req, res) => {
   }
 
   const result = await getAllCategories(query);
-
 
   res.status(200).json({
     status: "success",

@@ -7,7 +7,7 @@ import {
   findWarehouseById,
   reactivateWarehouse,
   hasDraftOrdersForWarehouse,
-lockWarehouseForDeactivation,
+  lockWarehouseForDeactivation,
   updateWarehouse,
 } from "../repositories/warehouse.repositories";
 import { pool } from "../config/database";
@@ -191,10 +191,7 @@ export async function deactivateExistingWarehouse(
   try {
     await client.query("BEGIN");
 
-    const currentWarehouse = await lockWarehouseForDeactivation(
-      client,
-      id,
-    );
+    const currentWarehouse = await lockWarehouseForDeactivation(client, id);
 
     if (!currentWarehouse || !currentWarehouse.is_active) {
       throw new AppError(404, "WAREHOUSE_NOT_FOUND", "Warehouse not found.");

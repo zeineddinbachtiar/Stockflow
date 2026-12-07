@@ -48,7 +48,7 @@ function getPerformedBy(req: Request): string {
  * GET /api/v1/inventory
  */
 export const listInventory: RequestHandler = async (req, res) => {
-    const query: InventoryQuery = parseQueryOrThrow(
+  const query: InventoryQuery = parseQueryOrThrow(
     inventoryQuerySchema,
     req.query,
   );

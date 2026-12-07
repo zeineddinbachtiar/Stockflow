@@ -53,11 +53,7 @@ const inventory: InventoryBalance = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
-function DashboardProbe({
-  onFetch,
-}: {
-  onFetch: () => void;
-}) {
+function DashboardProbe({ onFetch }: { onFetch: () => void }) {
   useQuery({
     queryKey: ["dashboard", "test-probe"],
     queryFn: async () => {

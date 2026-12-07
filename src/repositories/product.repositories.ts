@@ -33,9 +33,7 @@ async function findProductsByStatus(
   query: ProductListQuery,
   isActive: boolean,
 ): Promise<PaginatedRecords<ProductRecord>> {
-  const search = query.search
-  ? escapeLikePattern(query.search)
-  : null;
+  const search = query.search ? escapeLikePattern(query.search) : null;
   const categoryId = query.categoryId ?? null;
 
   const countResult = await pool.query<{ total: string }>(

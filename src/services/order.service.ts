@@ -353,16 +353,16 @@ export async function createOrder(
 
     await client.query("COMMIT");
   } catch (error) {
-  try {
-    await client.query("ROLLBACK");
-  } catch {
-    // Preserve the original transaction error if rollback also fails.
-  }
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original transaction error if rollback also fails.
+    }
 
-  throw error;
-} finally {
-  client.release();
-}
+    throw error;
+  } finally {
+    client.release();
+  }
 
   const result = await findOrderById(orderId);
 
@@ -461,16 +461,16 @@ export async function updateOrder(
 
     await client.query("COMMIT");
   } catch (error) {
-  try {
-    await client.query("ROLLBACK");
-  } catch {
-    // Preserve the original transaction error if rollback also fails.
-  }
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original transaction error if rollback also fails.
+    }
 
-  throw error;
-} finally {
-  client.release();
-}
+    throw error;
+  } finally {
+    client.release();
+  }
 
   const result = await findOrderById(orderId);
 
@@ -603,16 +603,16 @@ export async function confirmOrder(
 
     await client.query("COMMIT");
   } catch (error) {
-  try {
-    await client.query("ROLLBACK");
-  } catch {
-    // Preserve the original transaction error if rollback also fails.
-  }
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original transaction error if rollback also fails.
+    }
 
-  throw error;
-} finally {
-  client.release();
-}
+    throw error;
+  } finally {
+    client.release();
+  }
 
   const result = await findOrderById(orderId);
 
@@ -754,16 +754,16 @@ export async function cancelOrder(
       throw createOrderError("INVALID_ORDER_STATUS");
     }
   } catch (error) {
-  try {
-    await client.query("ROLLBACK");
-  } catch {
-    // Preserve the original transaction error if rollback also fails.
-  }
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original transaction error if rollback also fails.
+    }
 
-  throw error;
-} finally {
-  client.release();
-}
+    throw error;
+  } finally {
+    client.release();
+  }
 
   const result = await findOrderById(orderId);
 

@@ -10,7 +10,7 @@ import {
   reactivateCategory,
   updateCategory,
   countActiveProductsByCategory,
-lockCategoryForLifecycle,
+  lockCategoryForLifecycle,
 } from "../repositories/category.repositories";
 
 import type {
@@ -159,17 +159,17 @@ export async function updateExistingCategory(
 
     return toPublicCategory(updatedCategory);
   } catch (error: unknown) {
-  // Handle duplicate-name race conditions.
-  if (hasPostgresErrorCode(error, "23505")) {
-    throw new AppError(
-      409,
-      "CATEGORY_ALREADY_EXISTS",
-      "Category name is already registered.",
-    );
-  }
+    // Handle duplicate-name race conditions.
+    if (hasPostgresErrorCode(error, "23505")) {
+      throw new AppError(
+        409,
+        "CATEGORY_ALREADY_EXISTS",
+        "Category name is already registered.",
+      );
+    }
 
-  throw error;
-}
+    throw error;
+  }
 }
 
 /**

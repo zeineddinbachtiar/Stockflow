@@ -502,18 +502,18 @@ test("category deactivation requires no active products and product reactivation
 
   assert.equal(reactivatedProduct.isActive, true);
 
-// Cleanup: deactivate the test product and its category.
-const cleanupProductResponse = await request(app)
-  .patch(`/api/v1/products/${product.id}/deactivate`)
-  .set("Authorization", `Bearer ${adminToken}`);
+  // Cleanup: deactivate the test product and its category.
+  const cleanupProductResponse = await request(app)
+    .patch(`/api/v1/products/${product.id}/deactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
 
-expectStatus(cleanupProductResponse, 200);
+  expectStatus(cleanupProductResponse, 200);
 
-const cleanupCategoryResponse = await request(app)
-  .patch(`/api/v1/categories/${category.id}/deactivate`)
-  .set("Authorization", `Bearer ${adminToken}`);
+  const cleanupCategoryResponse = await request(app)
+    .patch(`/api/v1/categories/${category.id}/deactivate`)
+    .set("Authorization", `Bearer ${adminToken}`);
 
-expectStatus(cleanupCategoryResponse, 200);
+  expectStatus(cleanupCategoryResponse, 200);
 });
 
 test("category rejects invalid input", async () => {
@@ -778,13 +778,13 @@ test("product list supports pagination and stable ordering", async () => {
   assert.equal(firstProducts.length, 2);
 
   assert.ok(
-  firstProducts.every(
-    (product) =>
-      typeof product.categoryName === "string" &&
-      product.categoryName.length > 0,
-  ),
-  "Product list should include each product's category name.",
-);
+    firstProducts.every(
+      (product) =>
+        typeof product.categoryName === "string" &&
+        product.categoryName.length > 0,
+    ),
+    "Product list should include each product's category name.",
+  );
 
   // Request the first page again to verify stable ordering.
   const repeatedResponse = await request(app)

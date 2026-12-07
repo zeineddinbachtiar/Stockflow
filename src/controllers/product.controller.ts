@@ -30,7 +30,7 @@ function getProductId(param: unknown): string {
  * GET /api/v1/products
  */
 export const listProducts: RequestHandler = async (req, res) => {
-    const query = parseQueryOrThrow(productListQuerySchema, req.query);
+  const query = parseQueryOrThrow(productListQuerySchema, req.query);
 
   if (query.status === "inactive" && req.user?.role !== "ADMIN") {
     throw new AppError(

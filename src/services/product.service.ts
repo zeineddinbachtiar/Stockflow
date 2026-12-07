@@ -230,11 +230,7 @@ export async function updateExistingProduct(
       normalizedInput.unitPrice = input.unitPrice;
     }
 
-    const updatedProduct = await updateProduct(
-      client,
-      id,
-      normalizedInput,
-    );
+    const updatedProduct = await updateProduct(client, id, normalizedInput);
 
     if (!updatedProduct) {
       throw new AppError(404, "PRODUCT_NOT_FOUND", "Product not found.");
@@ -298,19 +294,19 @@ async function updateProductActiveState(
     }
 
     if (isActive && !currentProduct.is_active) {
-  const categoryIsActive = await lockActiveCategoryForProduct(
-    client,
-    currentProduct.category_id,
-  );
+      const categoryIsActive = await lockActiveCategoryForProduct(
+        client,
+        currentProduct.category_id,
+      );
 
-  if (!categoryIsActive) {
-    throw new AppError(
-      409,
-      "PRODUCT_CATEGORY_INACTIVE",
-      "Cannot reactivate this product because its category is inactive. Reactivate the category first.",
-    );
-  }
-}
+      if (!categoryIsActive) {
+        throw new AppError(
+          409,
+          "PRODUCT_CATEGORY_INACTIVE",
+          "Cannot reactivate this product because its category is inactive. Reactivate the category first.",
+        );
+      }
+    }
 
     if (currentProduct.is_active === isActive) {
       if (!isActive) {

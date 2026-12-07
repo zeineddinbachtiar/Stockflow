@@ -47,20 +47,15 @@ const recentOrder: DashboardOrder = {
   status: "CONFIRMED",
 };
 
-const success = <T,>(data: T) => ({
+const success = <T>(data: T) => ({
   status: "success" as const,
   data,
 });
 
-function expectAuthorizedRequest(
-  request: Request,
-  expectedPath: string,
-): void {
+function expectAuthorizedRequest(request: Request, expectedPath: string): void {
   const url = new URL(request.url);
 
-  expect(`${url.pathname}${url.search}`).toBe(
-    `${API_PATH}${expectedPath}`,
-  );
+  expect(`${url.pathname}${url.search}`).toBe(`${API_PATH}${expectedPath}`);
 
   expect(request.headers.get("Authorization")).toBe(`Bearer ${TOKEN}`);
 }
@@ -121,10 +116,7 @@ describe("Dashboard API", () => {
   it("fetches low-stock inventory with the expected filters", async () => {
     server.use(
       http.get(`${API_URL}/inventory`, ({ request }) => {
-        expectAuthorizedRequest(
-          request,
-          "/inventory?lowStock=true&limit=5",
-        );
+        expectAuthorizedRequest(request, "/inventory?lowStock=true&limit=5");
 
         return HttpResponse.json(
           success({
@@ -150,10 +142,7 @@ describe("Dashboard API", () => {
   it("fetches draft orders with the DRAFT status filter", async () => {
     server.use(
       http.get(`${API_URL}/orders`, ({ request }) => {
-        expectAuthorizedRequest(
-          request,
-          "/orders?status=DRAFT&limit=1",
-        );
+        expectAuthorizedRequest(request, "/orders?status=DRAFT&limit=1");
 
         return HttpResponse.json(
           success({

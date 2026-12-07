@@ -18,10 +18,7 @@ export function createPositiveBigIntIdSchema(
   return z
     .string()
     .trim()
-    .regex(
-      /^[1-9]\d*$/,
-      messages.format ?? "ID must be a positive integer.",
-    )
+    .regex(/^[1-9]\d*$/, messages.format ?? "ID must be a positive integer.")
     .refine((value) => {
       try {
         return BigInt(value) <= MAX_POSTGRES_BIGINT;

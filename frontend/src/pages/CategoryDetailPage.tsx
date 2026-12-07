@@ -40,13 +40,19 @@ export default function CategoryDetailPage() {
   const [offset, setOffset] = useState(0);
 
   useEffect(() => {
+    const nextSearch = searchInput.trim();
+
+    if (nextSearch === search) {
+      return;
+    }
+
     const timeout = window.setTimeout(() => {
-      setSearch(searchInput.trim());
+      setSearch(nextSearch);
       setOffset(0);
     }, 350);
 
     return () => window.clearTimeout(timeout);
-  }, [searchInput]);
+  }, [searchInput, search]);
 
   const categoryQuery = useQuery({
     queryKey: ["categories", categoryId],

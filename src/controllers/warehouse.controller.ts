@@ -31,7 +31,7 @@ function getWarehouseId(param: unknown): string {
  * GET /api/v1/warehouses
  */
 export const listWarehouses: RequestHandler = async (req, res) => {
-    const query = parseQueryOrThrow(warehouseListQuerySchema, req.query);
+  const query = parseQueryOrThrow(warehouseListQuerySchema, req.query);
 
   if (query.status === "inactive" && req.user?.role !== "ADMIN") {
     throw new AppError(

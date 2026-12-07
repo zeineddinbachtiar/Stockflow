@@ -27,9 +27,9 @@ function getCustomerId(param: unknown): string {
  * GET /api/v1/customers
  */
 export const listCustomers: RequestHandler = async (req, res) => {
-    const query = parseQueryOrThrow(paginationQuerySchema, req.query);
+  const query = parseQueryOrThrow(paginationQuerySchema, req.query);
 
-    const result = await getAllCustomers(query);
+  const result = await getAllCustomers(query);
 
   res.status(200).json({
     status: "success",
