@@ -166,6 +166,28 @@ describe("ProductFormDialog", () => {
       }),
     ).toBeDisabled();
   });
+
+  it("keeps cached categories usable after a background refresh error", () => {
+    render(
+      <ProductFormDialog
+        mode="create"
+        categories={[category]}
+        categoriesLoading={false}
+        categoriesError="Category refresh failed."
+        isSubmitting={false}
+        submitError={null}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/Category refresh failed/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Category")).not.toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Create Product" }),
+    ).not.toBeDisabled();
+  });
+
   it("rejects submission when no category is selected", () => {
     const onSubmit = vi.fn();
 

@@ -94,10 +94,8 @@ export default function InventoryOperationDialog({
   const optionsUnavailable =
     !isReorder &&
     (warehousesLoading ||
-      Boolean(warehousesError) ||
       warehouses.length === 0 ||
-      (!isInactiveClearance &&
-        (productsLoading || Boolean(productsError) || products.length === 0)));
+      (!isInactiveClearance && (productsLoading || products.length === 0)));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

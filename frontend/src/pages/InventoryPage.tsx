@@ -289,7 +289,10 @@ export default function InventoryPage() {
               <QueryStateMessage
                 resource="warehouses"
                 isLoading={warehousesQuery.isPending}
-                isError={warehousesQuery.isError && warehouses.length === 0}
+                isError={
+                  warehousesQuery.isError &&
+                  !warehousesQuery.isFetchNextPageError
+                }
                 isEmpty={warehouses.length === 0}
                 errorMessage={
                   warehousesQuery.error instanceof Error
@@ -357,7 +360,9 @@ export default function InventoryPage() {
               <QueryStateMessage
                 resource="products"
                 isLoading={productsQuery.isPending}
-                isError={productsQuery.isError && products.length === 0}
+                isError={
+                  productsQuery.isError && !productsQuery.isFetchNextPageError
+                }
                 isEmpty={products.length === 0}
                 errorMessage={
                   productsQuery.error instanceof Error
@@ -716,14 +721,14 @@ export default function InventoryPage() {
           warehousesLoading={warehousesQuery.isPending}
           productsLoading={productsQuery.isPending}
           warehousesError={
-            warehousesQuery.isError && warehouses.length === 0
+            warehousesQuery.isError && !warehousesQuery.isFetchNextPageError
               ? warehousesQuery.error instanceof Error
                 ? warehousesQuery.error.message
                 : "An unexpected warehouse error occurred."
               : null
           }
           productsError={
-            productsQuery.isError && products.length === 0
+            productsQuery.isError && !productsQuery.isFetchNextPageError
               ? productsQuery.error instanceof Error
                 ? productsQuery.error.message
                 : "An unexpected product error occurred."

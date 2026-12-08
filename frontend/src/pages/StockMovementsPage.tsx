@@ -203,7 +203,10 @@ export default function StockMovementsPage() {
               <QueryStateMessage
                 resource="warehouses"
                 isLoading={warehousesQuery.isPending}
-                isError={warehousesQuery.isError && warehouses.length === 0}
+                isError={
+                  warehousesQuery.isError &&
+                  !warehousesQuery.isFetchNextPageError
+                }
                 isEmpty={warehouses.length === 0}
                 errorMessage={
                   warehousesQuery.error instanceof Error
@@ -271,7 +274,9 @@ export default function StockMovementsPage() {
               <QueryStateMessage
                 resource="products"
                 isLoading={productsQuery.isPending}
-                isError={productsQuery.isError && products.length === 0}
+                isError={
+                  productsQuery.isError && !productsQuery.isFetchNextPageError
+                }
                 isEmpty={products.length === 0}
                 errorMessage={
                   productsQuery.error instanceof Error

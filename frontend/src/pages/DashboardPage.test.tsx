@@ -97,6 +97,7 @@ const success = <T,>(data: T) => ({
 interface DashboardHandlerOptions {
   data?: Partial<DashboardFixtureData>;
   failFirstInventory?: boolean;
+  failSecondInventory?: boolean;
 }
 
 function installDashboardHandlers(options: DashboardHandlerOptions = {}) {
@@ -142,7 +143,10 @@ function installDashboardHandlers(options: DashboardHandlerOptions = {}) {
     http.get(`${API_URL}/inventory`, () => {
       requests.inventory += 1;
 
-      if (options.failFirstInventory && requests.inventory === 1) {
+      if (
+        (options.failFirstInventory && requests.inventory === 1) ||
+        (options.failSecondInventory && requests.inventory === 2)
+      ) {
         return HttpResponse.json(
           {
             status: "error",
@@ -339,5 +343,32 @@ describe("DashboardPage", () => {
     expect(requests.inventory).toBe(2);
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps cached dashboard data visible after a background refetch fails", async () => {
+    const user = userEvent.setup();
+    const requests = installDashboardHandlers({ failSecondInventory: true });
+
+    renderDashboard();
+    expect(await screen.findByText("Wireless Mouse")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(
+      await screen.findByText(
+        "Unable to refresh low-stock records. Showing previously loaded data.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Wireless Mouse")).toBeInTheDocument();
+    expect(screen.queryByText("No low-stock records")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => expect(requests.inventory).toBe(3));
+    expect(
+      screen.queryByText(
+        "Unable to refresh low-stock records. Showing previously loaded data.",
+      ),
+    ).not.toBeInTheDocument();
   });
 });

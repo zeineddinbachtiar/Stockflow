@@ -29,6 +29,7 @@ interface MetricCardProps {
   iconStyle: string;
   isLoading: boolean;
   isError: boolean;
+  isRefreshError: boolean;
   errorMessage?: string;
   onRetry: () => void;
 }
@@ -41,6 +42,7 @@ function MetricCard({
   iconStyle,
   isLoading,
   isError,
+  isRefreshError,
   errorMessage,
   onRetry,
 }: MetricCardProps) {
@@ -66,9 +68,13 @@ function MetricCard({
 
       <p className="mt-2 text-xs text-slate-400">{description}</p>
 
-      {isError && (
+      {(isError || isRefreshError) && (
         <div role="alert" className="mt-3 text-xs text-red-700">
-          <p>{errorMessage ?? "Unable to load this metric."}</p>
+          <p>
+            {isRefreshError && !isError
+              ? "Unable to refresh this metric. Showing previously loaded data."
+              : (errorMessage ?? "Unable to load this metric.")}
+          </p>
           <button
             type="button"
             onClick={onRetry}
@@ -180,7 +186,8 @@ export default function DashboardPage() {
       icon: Package,
       iconStyle: "bg-blue-50 text-blue-600",
       isLoading: productsQuery.isPending,
-      isError: productsQuery.isError,
+      isError: productsQuery.isError && !productsQuery.data,
+      isRefreshError: productsQuery.isError && Boolean(productsQuery.data),
       errorMessage: getErrorMessage(productsQuery),
       onRetry: () => void productsQuery.refetch(),
     },
@@ -191,7 +198,8 @@ export default function DashboardPage() {
       icon: Warehouse,
       iconStyle: "bg-violet-50 text-violet-600",
       isLoading: warehousesQuery.isPending,
-      isError: warehousesQuery.isError,
+      isError: warehousesQuery.isError && !warehousesQuery.data,
+      isRefreshError: warehousesQuery.isError && Boolean(warehousesQuery.data),
       errorMessage: getErrorMessage(warehousesQuery),
       onRetry: () => void warehousesQuery.refetch(),
     },
@@ -202,7 +210,8 @@ export default function DashboardPage() {
       icon: AlertTriangle,
       iconStyle: "bg-amber-50 text-amber-600",
       isLoading: lowStockQuery.isPending,
-      isError: lowStockQuery.isError,
+      isError: lowStockQuery.isError && !lowStockQuery.data,
+      isRefreshError: lowStockQuery.isError && Boolean(lowStockQuery.data),
       errorMessage: getErrorMessage(lowStockQuery),
       onRetry: () => void lowStockQuery.refetch(),
     },
@@ -213,11 +222,20 @@ export default function DashboardPage() {
       icon: ShoppingCart,
       iconStyle: "bg-emerald-50 text-emerald-600",
       isLoading: draftOrdersQuery.isPending,
-      isError: draftOrdersQuery.isError,
+      isError: draftOrdersQuery.isError && !draftOrdersQuery.data,
+      isRefreshError:
+        draftOrdersQuery.isError && Boolean(draftOrdersQuery.data),
       errorMessage: getErrorMessage(draftOrdersQuery),
       onRetry: () => void draftOrdersQuery.refetch(),
     },
   ];
+  const lowStockInitialError = lowStockQuery.isError && !lowStockQuery.data;
+  const lowStockRefreshError =
+    lowStockQuery.isError && Boolean(lowStockQuery.data);
+  const recentOrdersInitialError =
+    recentOrdersQuery.isError && !recentOrdersQuery.data;
+  const recentOrdersRefreshError =
+    recentOrdersQuery.isError && Boolean(recentOrdersQuery.data);
 
   return (
     <div className="space-y-8">
@@ -277,7 +295,7 @@ export default function DashboardPage() {
                 />
               ))}
             </div>
-          ) : lowStockQuery.isError ? (
+          ) : lowStockInitialError ? (
             <div
               role="alert"
               className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
@@ -358,6 +376,20 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {lowStockRefreshError && (
+            <div role="alert" className="mt-4 text-xs text-red-700">
+              Unable to refresh low-stock records. Showing previously loaded
+              data.{" "}
+              <button
+                type="button"
+                onClick={() => void lowStockQuery.refetch()}
+                className="font-semibold underline"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           <NavLink
             to="/inventory"
             className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
@@ -383,7 +415,7 @@ export default function DashboardPage() {
                 />
               ))}
             </div>
-          ) : recentOrdersQuery.isError ? (
+          ) : recentOrdersInitialError ? (
             <div
               role="alert"
               className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
@@ -445,6 +477,19 @@ export default function DashboardPage() {
               <p className="mt-1 text-sm text-slate-500">
                 New orders will appear here.
               </p>
+            </div>
+          )}
+
+          {recentOrdersRefreshError && (
+            <div role="alert" className="mt-4 text-xs text-red-700">
+              Unable to refresh recent orders. Showing previously loaded data.{" "}
+              <button
+                type="button"
+                onClick={() => void recentOrdersQuery.refetch()}
+                className="font-semibold underline"
+              >
+                Retry
+              </button>
             </div>
           )}
 

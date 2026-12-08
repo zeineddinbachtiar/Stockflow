@@ -121,9 +121,9 @@ export default function OrderFormDialog({
     customersLoading ||
     warehousesLoading ||
     productsLoading ||
-    Boolean(customersError) ||
-    Boolean(warehousesError) ||
-    Boolean(productsError) ||
+    (Boolean(customersError) && customers.length === 0) ||
+    (Boolean(warehousesError) && warehouses.length === 0) ||
+    (Boolean(productsError) && products.length === 0) ||
     customers.length === 0 ||
     warehouses.length === 0 ||
     products.length === 0;

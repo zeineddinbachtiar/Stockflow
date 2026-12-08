@@ -111,10 +111,7 @@ export default function ProductFormDialog({
             type="submit"
             form="product-form"
             disabled={
-              isSubmitting ||
-              categoriesLoading ||
-              Boolean(categoriesError) ||
-              categories.length === 0
+              isSubmitting || categoriesLoading || categories.length === 0
             }
             className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -154,10 +151,7 @@ export default function ProductFormDialog({
               value={categoryId}
               onChange={(event) => setCategoryId(event.target.value)}
               disabled={
-                isSubmitting ||
-                categoriesLoading ||
-                Boolean(categoriesError) ||
-                categories.length === 0
+                isSubmitting || categoriesLoading || categories.length === 0
               }
               className={inputClass}
             >

@@ -799,7 +799,7 @@ export default function ProductsPage() {
           categories={categoryOptions}
           categoriesLoading={categoryQuery.isPending}
           categoriesError={
-            categoryQuery.isError && categoryOptions.length === 0
+            categoryQuery.isError && !categoryQuery.isFetchNextPageError
               ? categoryQuery.error instanceof Error
                 ? categoryQuery.error.message
                 : "Unknown category error."

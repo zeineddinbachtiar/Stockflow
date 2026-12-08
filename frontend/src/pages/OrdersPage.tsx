@@ -383,7 +383,8 @@ export default function OrdersPage() {
                   className="mt-1 block w-36 rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-700"
                 />
               )}
-              {customersQuery.isError && customers.length === 0 ? (
+              {customersQuery.isError &&
+              !customersQuery.isFetchNextPageError ? (
                 <QueryStateMessage
                   resource="customers"
                   isLoading={false}
@@ -449,7 +450,10 @@ export default function OrdersPage() {
               <QueryStateMessage
                 resource="warehouses"
                 isLoading={warehousesQuery.isPending}
-                isError={warehousesQuery.isError && warehouses.length === 0}
+                isError={
+                  warehousesQuery.isError &&
+                  !warehousesQuery.isFetchNextPageError
+                }
                 isEmpty={warehouses.length === 0}
                 errorMessage={
                   warehousesQuery.error instanceof Error
@@ -884,21 +888,21 @@ export default function OrdersPage() {
           warehousesLoading={warehousesQuery.isPending}
           productsLoading={productsQuery.isPending}
           customersError={
-            customersQuery.isError && customers.length === 0
+            customersQuery.isError && !customersQuery.isFetchNextPageError
               ? customersQuery.error instanceof Error
                 ? customersQuery.error.message
                 : "An unexpected customer error occurred."
               : null
           }
           warehousesError={
-            warehousesQuery.isError && warehouses.length === 0
+            warehousesQuery.isError && !warehousesQuery.isFetchNextPageError
               ? warehousesQuery.error instanceof Error
                 ? warehousesQuery.error.message
                 : "An unexpected warehouse error occurred."
               : null
           }
           productsError={
-            productsQuery.isError && products.length === 0
+            productsQuery.isError && !productsQuery.isFetchNextPageError
               ? productsQuery.error instanceof Error
                 ? productsQuery.error.message
                 : "An unexpected product error occurred."
