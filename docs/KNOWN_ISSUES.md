@@ -91,12 +91,13 @@ For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Rec
 - **Priority:** P2.
 - **Problem:** The initial audit found inconsistent inactive-resource discovery and reactivation across warehouses, categories, and products.
 - **Initial audit finding:** A warehouse reactivation endpoint and frontend API wrapper existed, but there was no inactive listing or reactivation UI. Category and product reactivation endpoints were absent at that time. Active products could remain in inactive categories, while order confirmation checked product activity only.
-- **Current implementation:** Product lifecycle is **resolved through SF-01** (committed as `827827bd374bd40f112718007446b8c159c1d9e2`). Warehouse reactivation remains available through an ADMIN endpoint and API wrapper, but the warehouse page still lists active warehouses and offers no inactive listing/reactivation flow. Categories still have deactivation but no reactivation endpoint or inactive-management flow. Category deactivation does not resolve the related-product policy; see SF-13.
-- **Additional operational concern:** Warehouse deactivation does not currently establish a clearance or stock-zero requirement. Ordinary stock operations require an active warehouse, while cancellation of an already confirmed order can restore stock. The behavior of stock restoration into an inactive warehouse needs an explicit operational rule and verification.
-- **Evidence:** [warehouse routes](../src/routes/warehouse.routes.ts), [warehouse service](../src/services/warehouse.service.ts), [warehouse API](../frontend/src/features/warehouses/warehouse.api.ts), [WarehousesPage](../frontend/src/pages/WarehousesPage.tsx), [category routes](../src/routes/category.routes.ts), [category service](../src/services/category.service.ts), [CategoriesPage](../frontend/src/pages/CategoriesPage.tsx), and [order service](../src/services/order.service.ts).
-- **Impact:** Operators cannot manage inactive warehouses consistently from the UI. Deactivation may leave existing stock unavailable to ordinary stock operations. Category lifecycle can leave active products usable under an inactive category without a documented cross-entity rule.
-- **Acceptance:** Define archive/reactivation behavior per resource; provide the required inactive discovery and authorized reactivation flows; define and test related inventory/order/product behavior without assuming cascade semantics. Warehouse deactivation must not silently create inaccessible stock.
-- **Status:** **In Progress** — product lifecycle is resolved by SF-01; warehouse and category lifecycle remain outstanding.
+- **Initial current-state note:** Before commit `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`, warehouse/category lifecycle and inactive-resource behavior were incomplete as described by the audit. The following implementation and evidence update records the post-commit state.
+- **Impact:** The historical audit identified inconsistent inactive-resource management and unclear cross-entity behavior; the committed implementation now covers the recorded API/test scope, while the role-based browser matrix and SF-13 policy remain outside its acceptance.
+- **Acceptance:** Historical acceptance required consistent lifecycle behavior and safe stock/order handling; the verified commit and integration tests support that scope. Category policy acceptance remains SF-13.
+- **Current implementation:** Commit `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4` standardizes API lifecycle behavior for products, warehouses, and categories. It covers inactive listing/reactivation, inactive-resource guards, controlled stock clearance, draft-order preservation, and cancellation restoration. The current frontend exposes the corresponding inactive management flows. Category deactivation preserves active products and their associations; its business-policy question remains SF-13.
+- **Evidence:** Commit `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`; [master-data integration tests](../tests/integration/master-data.test.ts); [product lifecycle integration tests](../tests/integration/product-lifecycle.test.ts); [warehouse service](../src/services/warehouse.service.ts); [category service](../src/services/category.service.ts); [inventory service](../src/services/inventory.service.ts); and [order service](../src/services/order.service.ts).
+- **Remaining limitation:** The API and tests establish behavior, but this issue does not establish a complete role-based browser matrix. Category policy remains intentionally unresolved under SF-13.
+- **Status:** **Committed** — `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`; category business policy remains open under SF-13.
 
 ## SF-10 — Incomplete Operational Frontend Workflow Tests
 
@@ -109,55 +110,55 @@ For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Rec
 - **Latest E2E validation:** On 24 November 2026, `npm run test:e2e -- --workers=1` reported **1 test passed** on Windows. The runner verified `stockflow_test_db`, created a unique schema, applied migrations, seeded fixtures, started the API and frontend, and removed the schema after the test. A separate PostgreSQL query confirmed that the schema no longer existed. No listeners remained on ports 3301 and 5181, and no matching E2E/API/frontend Node.js processes were found.
 - **Runner hardening:** Windows Job Object containment, frontend environment isolation, per-run schema ownership, and post-run cleanup are included in the locally validated runner. The frontend environment isolation probe passed before database provisioning. Playwright trace is configured to be retained on failure.
 - **Evidence:** [InventoryPage tests](../frontend/src/pages/InventoryPage.test.tsx), [InventoryOperationDialog tests](../frontend/src/features/inventory/InventoryOperationDialog.test.tsx), [OrdersPage tests](../frontend/src/pages/OrdersPage.test.tsx), [OrderFormDialog tests](../frontend/src/features/orders/OrderFormDialog.test.tsx), [E2E workflow](../tests/e2e/orders-workflow.spec.ts), [E2E runner](../scripts/run-e2e.mjs), [Windows process-tree helper](../scripts/process-tree.mjs), [Windows Job Object host](../scripts/windows-job-host.ps1), and [Windows native helper](../scripts/windows-job-native.cs).
-- **Remaining limitations:** Only one ADMIN E2E workflow is covered. Sales/warehouse role workflows, insufficient-stock E2E behavior, login refresh/recovery through the browser, and SIGINT/SIGTERM runtime interruption are not established by this E2E scenario. E2E execution in CI has not been verified.
-- **Impact:** Operational UI or integration regressions can escape coverage outside the tested flows. CI does not currently provide the same browser/database E2E evidence as the local Windows run.
+- **Remaining limitations:** Only one ADMIN E2E workflow is covered. Sales/warehouse role workflows, insufficient-stock E2E behavior, login refresh/recovery through the browser, and SIGINT/SIGTERM runtime interruption are not established by this E2E scenario. CI confirms this same focused workflow, not a role-based matrix.
+- **Impact:** Operational UI or integration regressions can escape coverage outside the tested flows; targeted E2E evidence is not full coverage.
 - **Acceptance:** Keep the focused inventory and order UI workflows; retain the full-stack ADMIN smoke workflow; verify environment and database isolation; keep cleanup bounded and safe; and document the limits of the single E2E scenario. Additional role-specific E2E cases should be added only when they cover integration risks not already protected by backend integration and frontend tests.
-- **Status:** **Locally Validated** — 7.4.1 and 7.4.2 are committed; the 7.4.4 E2E workflow and runner hardening passed targeted local validation on Windows but remain uncommitted. The full role-based E2E matrix and CI execution remain open.
+- **Status:** **Locally Validated** — 7.4.1 and 7.4.2 are committed; 7.4.4 is supported by local evidence and CI Run #48. The full role-based E2E matrix remains open.
 
 ## SF-11 — Modal Lifecycle and Accessibility Gaps
 
 - **Priority:** P2.
 - **Problem:** Modal lifecycle and keyboard accessibility are inconsistent across shared and detail dialogs.
 - **Initial audit finding:** The key handler was attached to the dialog rather than a document-level focus boundary; programmatic focus escape was not fully restored; Escape could close during submission despite disabled close controls; some detail dialogs duplicated `role="dialog"` markup.
-- **Current implementation:** A shared `ModalDialog`, `ConfirmDialog`, and `useModalDialog` provide dialog semantics, body-scroll locking, initial and restored focus, Escape handling, and Tab wrapping. The related foundation was committed in `9f2225b14a5ba00749a9ddd580b5267d4369ed2c` (`feat(ui): implement accessible modal confirmations`). Gaps remain: keyboard handling is attached to the dialog, focus moved programmatically outside is not reclaimed, Escape always invokes `onClose` even when `closeDisabled` or a mutation is active, and several detail dialogs still implement their own dialog markup.
+- **Current implementation:** Commit `c55120e3da5a7cb6ca21a0de7d5e264b11536b39` completes the shared modal lifecycle hardening: document-level focus handling, per-entry focus restoration, body-overflow restoration, nested/StrictMode cleanup, and Escape behavior respecting disabled close state. Added tests cover accessibility attributes, focus escape/restoration, Tab, nested modals, unmount cleanup, and pending close behavior.
 - **Evidence:** [useModalDialog](../frontend/src/components/ui/useModalDialog.ts), [ModalDialog](../frontend/src/components/ui/ModalDialog.tsx), [ConfirmDialog](../frontend/src/components/ui/ConfirmDialog.tsx), [ModalDialog tests](../frontend/src/components/ui/ModalDialog.test.tsx), [OrdersPage](../frontend/src/pages/OrdersPage.tsx), and [CustomersPage](../frontend/src/pages/CustomersPage.tsx).
 - **Impact:** Keyboard users can lose modal focus or dismiss an in-flight operation unexpectedly; duplicated dialog implementations can diverge.
 - **Acceptance:** Use a consistent modal primitive with a reliable focus boundary and restoration, configurable Escape behavior that respects pending mutations, accessible background behavior, and keyboard tests for focus escape, Tab, Escape, and pending-submit cases.
-- **Status:** **In Progress** — shared modal work is present, but the focus-boundary and Escape gaps remain unresolved.
+- **Status:** **Committed** — `c55120e3da5a7cb6ca21a0de7d5e264b11536b39`.
 
 ## SF-12 — Stale-Data Errors Can Be Hidden
 
 - **Priority:** P2.
 - **Problem:** A failed refetch can leave previous page/filter data visible without clearly warning the user that it is stale.
 - **Initial audit finding:** Queries using `placeholderData: (previousData) => previousData` could retain prior results while list errors were rendered only when the result list was empty.
-- **Current implementation:** This pattern remains in list pages, including inventory, orders, products, categories, customers, warehouses, and stock movements. Their list error state commonly depends on the displayed array being empty, so a failed background/page/filter refetch with previous data can be hidden.
+- **Current implementation:** Commit `b048817286c3a4fc8a1618d31b4bc6db413d7504` distinguishes initial errors from retained-data/refetch errors across dashboard and operational list/dropdown consumers, and adds visible retry messaging while cached data remains available.
 - **Evidence:** [InventoryPage](../frontend/src/pages/InventoryPage.tsx), [OrdersPage](../frontend/src/pages/OrdersPage.tsx), [ProductsPage](../frontend/src/pages/ProductsPage.tsx), [CategoriesPage](../frontend/src/pages/CategoriesPage.tsx), [CustomersPage](../frontend/src/pages/CustomersPage.tsx), [WarehousesPage](../frontend/src/pages/WarehousesPage.tsx), and [StockMovementsPage](../frontend/src/pages/StockMovementsPage.tsx).
 - **Impact:** Users may mistake old-page or old-filter results for the requested current data and may not know a refresh failed.
 - **Acceptance:** Distinguish initial-load and background/refetch errors, show an explicit stale-data warning when prior data is retained, and avoid presenting prior-page/filter results as current without clear indication.
-- **Status:** **Planned** — no SF-12 implementation is recorded.
+- **Status:** **Committed** — `b048817286c3a4fc8a1618d31b4bc6db413d7504`.
 
 ## SF-13 — Category Deactivation Policy with Active Products Is Undefined
 
 - **Priority:** P2.
 - **Problem:** The business rule for deactivating a category that contains active products is undefined.
 - **Initial audit finding:** Active products in inactive categories remained usable in orders; order confirmation validated product status but not category status.
-- **Current implementation:** Category deactivation does not inspect or change related products. Product creation/category reassignment requires an active category, but order confirmation checks product activity only. No approved cascade or prohibition policy is recorded; this is a decision still needed, not permission to add cascade behavior.
+- **Current implementation:** Commit `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4` and its tests preserve active products when their category is deactivated, reject new assignments to inactive categories, and allow reassignment to an active category. `docs/DECISIONS.md` records no approved business policy for whether this behavior is the final product rule.
 - **Evidence:** [category service](../src/services/category.service.ts), [category repository](../src/repositories/category.repositories.ts), [product service](../src/services/product.service.ts), and [order service](../src/services/order.service.ts).
 - **Impact:** The category's inactive status does not prevent an already associated active product from being selected or confirmed in an order. Changing this behavior without a decision could unexpectedly block transactions or alter related products.
 - **Acceptance:** Decide and document whether category deactivation is blocked while active products exist, archives related products, or only removes the category from new selections; then implement and test the chosen rule without assuming cascade behavior.
-- **Status:** **Planned** — awaiting an explicit business decision; no new decision is recorded in [DECISIONS.md](./DECISIONS.md).
+- **Status:** **Unresolved** — implementation exists, but acceptance is not proven because no business decision is recorded in [DECISIONS.md](./DECISIONS.md).
 
 ## SF-14 — Documentation and Frontend Cleanup
 
 - **Priority:** P3.
 - **Problem:** Project and frontend documentation/metadata and small cleanup items remain inconsistent or incomplete.
 - **Initial audit finding:** The audit identified incomplete root/frontend README coverage, stale authentication documentation, generic `frontend/index.html` language/title, apparently unused assets, duplicate comments, and potentially duplicated test-database migration verification.
-- **Current implementation:** The root README contains setup and migration guidance added with SF-03, and SF-07 adds project tracking docs, but the frontend README remains the Vite template and the root authentication section describes login/access tokens without the full refresh/logout contract. `frontend/index.html` still has `lang="en"` and the title `frontend`. `frontend/src/assets/hero.png`, `react.svg`, and `vite.svg` have no references under `frontend/src` or `frontend/index.html` in the audited search; confirm references across the full project before removal. The current test DB setup calls the shared migration runner and separately verifies required tables; the audit's duplication concern is historical and should be re-evaluated before any cleanup. No asset, comment, or runtime cleanup was made for this issue.
-- **Additional documentation concern:** The README contains a broad statement about CI/testing completion, but the CI workflow does not currently run the Playwright E2E workflow. README claims must distinguish existing automated checks from the locally validated E2E scenario.
+- **Current implementation:** HEAD `17619ce36885b00d895bef27a4e6c9e5fb8865a1` includes frontend favicon/category documentation cleanup, and this closeout updates the root README's CI/E2E claims. The frontend README remains the Vite template, authentication guidance and frontend metadata remain incomplete, and the asset/comment/test-setup findings still require separate verification.
+- **Additional documentation concern:** The README previously contained stale statements that Playwright E2E was not run in GitHub Actions. Those claims are corrected against the workflow and CI run #48; the E2E scope remains one ADMIN smoke workflow.
 - **Evidence:** [root README](../README.md), [frontend README](../frontend/README.md), [frontend HTML entry](../frontend/index.html), [frontend assets](../frontend/src/assets), [test DB setup](../scripts/setup-test-db.mjs), and [CI workflow](../.github/workflows/ci.yml).
 - **Impact:** Contributors may follow generic or incomplete setup/auth guidance; browser metadata may not identify the application; project status may overstate CI coverage; unverified cleanup could remove referenced assets or useful checks.
 - **Acceptance:** Complete the root and frontend README content (including actual auth/session behavior), set accurate frontend language/title, align CI claims with actual workflow coverage, verify asset/comment references before removing anything, and retain only necessary test-database verification. Validate cleanup without changing runtime behavior.
-- **Status:** **In Progress** — project and setup documentation exists, but README alignment, frontend metadata, and remaining audit items are outstanding.
+- **Status:** **In Progress** — HEAD `17619ce36885b00d895bef27a4e6c9e5fb8865a1` contains the frontend/category cleanup commit, and this closeout aligns README and status records. Other original cleanup acceptance criteria remain open; SF-14 is not complete.
 
 ---
 
@@ -221,6 +222,30 @@ The following observations were identified during the subsequent source review. 
 - **Current decision:** Preserve the validated runner for the current closeout. Do not expand its process-management scope without a demonstrated requirement.
 - **Potential improvement:** Evaluate a simpler process-management approach after the E2E workflow and CI requirements stabilize. Any simplification must preserve database isolation and safe cleanup.
 - **Status:** **Open — maintainability review deferred; not a blocker for the current E2E workflow.**
+
+## Phase 7.6 Closeout Findings (9 December 2026)
+
+- **Local format-check limitation:** The exact `npm run format:check` includes
+  the intentionally untracked local `gemini.md` and fails on that file. The
+  file was not read, changed, staged, or deleted. This is an environment
+  limitation, not a verified tracked-source formatting regression.
+- **Docker validation:** Resolved for this closeout run. With Docker Desktop
+  available, `docker compose config --quiet` and `docker compose build api`
+  passed; existing PostgreSQL/API containers were healthy and both health
+  endpoints returned HTTP 200. No volume reset or destructive migration was
+  performed.
+- **Development dependency audit:** Full root and frontend audits report one
+  critical and nine moderate findings in development tooling, including
+  `cross-spawn` and `minimatch` paths through ESLint/typescript-eslint. The
+  production-only root audit reports zero vulnerabilities. Dependency changes
+  require a separate maintenance decision and were not applied in Phase 7.6.
+- **CI evidence:** Run #48 succeeded for HEAD, including both quality jobs;
+  see https://github.com/zeineddinbachtiar/Stockflow/actions/runs/48112213085.
+
+**Closeout classification:** No verified production dependency vulnerability
+or application regression is a release blocker. The development-tooling audit,
+single-role E2E scope, and existing business/security
+findings are non-blocking known or deferred items requiring separate scope.
 
 ## Register Maintenance Rules
 

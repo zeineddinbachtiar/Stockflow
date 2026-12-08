@@ -15,17 +15,15 @@ validation using a real browser, API, and PostgreSQL test database. The
 workflow verifies an ADMIN order lifecycle from draft creation through
 confirmation and cancellation, including stock restoration.
 
-The current focus is final E2E runner hardening and documentation
-synchronization. The next development phase is Phase 7.5 — Accessibility,
-Error States & Master Data Lifecycle.
+HEAD is `17619ce36885b00d895bef27a4e6c9e5fb8865a1` on local `main`, matching
+`origin/main`. The current focus is documentation closeout after successful
+local Docker validation and GitHub Actions CI run #48.
 
 ## Repository and Worktree Notes
 
-- The latest source review and runtime validation were performed on
-  24 November 2026.
-- The uploaded source ZIP does not establish the current Git HEAD or remote
-  synchronization. Verify those directly in the local repository before
-  committing or pushing.
+- Branch: `main`; HEAD and `origin/main`: `17619ce36885b00d895bef27a4e6c9e5fb8865a1`.
+- The five documentation files in this closeout are local uncommitted changes.
+- `gemini.md` is an untracked local file outside this documentation scope.
 - The current E2E hardening changes cover:
   - `scripts/windows-job-host.ps1`
   - `scripts/run-e2e.mjs`
@@ -57,7 +55,9 @@ Error States & Master Data Lifecycle.
   workflow against the real API and PostgreSQL database.
 - **Current closeout:** Environment isolation, process cleanup verification,
   trace-on-failure configuration, and documentation synchronization.
-- **Next development phase:** Phase 7.5.1 — Modal Lifecycle and Accessibility.
+- **Remaining Phase 7.5 work:** SF-13 requires a business decision and SF-14
+  has remaining documentation/frontend cleanup acceptance criteria. SF-09,
+  SF-11, and SF-12 are committed; Phase 7.6 remains the active closeout phase.
 
 See [ROADMAP.md](./ROADMAP.md) for phase dependencies and acceptance
 criteria, and [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) for the SF-01–SF-14
@@ -65,28 +65,51 @@ issue register.
 
 ## Outstanding Risks and Work
 
-- **SF-09 (P2):** Product lifecycle is resolved by SF-01. Warehouse
-  inactive discovery/reactivation UI and category lifecycle remain open.
+- **SF-09 (P2):** Committed in `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`, with
+  lifecycle, inactive-resource, clearance, and restoration tests. Category
+  policy remains tracked separately as SF-13.
 - **SF-10 (P2):** Inventory and order UI workflow tests are implemented.
   The E2E workflow currently covers one ADMIN order lifecycle, not a complete
   role-based E2E matrix.
-- **SF-11 (P2):** Modal focus boundary, focus restoration, and Escape handling
-  during pending mutations require further work.
-- **SF-12 (P2):** Several paginated list pages can hide refetch failures while
-  previous data remains visible.
-- **SF-13 (P2):** Category deactivation behavior for categories containing
-  active products requires an explicit business decision.
-- **SF-14 (P3):** README/authentication guidance, frontend metadata, and
-  evidence-based cleanup remain outstanding.
+- **SF-11 (P2):** Committed in `c55120e3da5a7cb6ca21a0de7d5e264b11536b39`.
+- **SF-12 (P2):** Committed in `b048817286c3a4fc8a1618d31b4bc6db413d7504`.
+- **SF-13 (P2):** Implementation exists, but the business policy is unresolved
+  because no acceptance decision is recorded in `docs/DECISIONS.md`.
+- **SF-14 (P3):** HEAD includes frontend/category cleanup and this README
+  closeout, but the full original cleanup acceptance criteria remain open.
 - **Security follow-up:** Public registration, customer ownership boundaries,
   user administration, and refresh-session hardening require separate
   business and security decisions.
-- **Phase 7.6:** Final regression, dependency audit, CI closeout, and
-  deployment-readiness review have not been completed.
+- **Phase 7.6:** CI Run #48 succeeded for HEAD, and local Docker Compose/API
+  validation passed. Development dependency findings, limited E2E scope, and
+  SF-13/SF-14 follow-up remain visible; this is not a production-readiness
+  declaration.
+
+## Phase 7.6 Closeout Evidence
+
+- Backend: CI Run #48 passed ESLint, Prettier, TypeScript checks, build,
+  production dependency audit, integration tests, Playwright E2E, Compose
+  validation, and Docker image build.
+- Frontend: lint, 305/305 tests with coverage, and build passed. Coverage was
+  85.45% statements, 85.28% branches, 80.13% functions, and 87.05% lines.
+- E2E: the actual runner passed 1/1 ADMIN order lifecycle test with isolated
+  schema creation/removal, API/frontend readiness, and Windows process
+  containment.
+- Compose configuration and `docker compose build api` passed. Existing
+  PostgreSQL and API containers were healthy; `/api/v1/health` and
+  `/api/v1/ready` returned HTTP 200 with database `ok`.
+- Root production audit reported zero vulnerabilities. Full root/frontend
+  audits reported 1 critical and 9 moderate development-tree findings in
+  ESLint/typescript-eslint/minimatch/cross-spawn tooling. No dependency was
+  upgraded or automatically fixed.
+- GitHub Actions Run #48 passed both `Quality, Tests and Docker Build` and
+  `Frontend Quality, Tests and Build`: https://github.com/zeineddinbachtiar/Stockflow/actions/runs/48112213085.
 
 ## Last-Known-Green Validation
 
-Latest recorded E2E validation: **24 November 2026**, Windows environment.
+Latest recorded E2E validation: CI Run #48 for
+`17619ce36885b00d895bef27a4e6c9e5fb8865a1`; the local Docker validation is
+also recorded in [VALIDATION_LOG.md](./VALIDATION_LOG.md).
 
 Command:
 

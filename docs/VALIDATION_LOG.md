@@ -267,6 +267,111 @@ establish them. Missing evidence is explicitly identified rather than inferred.
 
 ---
 
+## Historical Phase 7.6 Local Validation Record — 9 December 2026
+
+### Commands and results
+
+- Root `npm run lint`: **passed**.
+- Root `npm run format:check`: **failed** because Prettier included the
+  intentionally untracked local `gemini.md`; the file was not read or changed.
+- Root `npm run test:typecheck`: **passed**.
+- Root `npm run typecheck`: **passed**.
+- Root `npm test`: **passed — 142 tests** against the existing
+  `stockflow_test_db`; setup verified migrations and restored fixtures without
+  resetting the database.
+- Root `npm run build`: **passed**.
+- Frontend `npm run lint`: **passed**.
+- Frontend `npm run test:coverage`: **passed — 35 files / 305 tests**;
+  statements 85.45%, branches 85.28%, functions 80.13%, lines 87.05%.
+- Frontend `npm run build`: **passed**.
+- `npm run test:e2e -- --workers=1`: **passed — 1 test**; isolated schema,
+  readiness, cleanup, and Windows containment succeeded.
+- `docker compose config --quiet`: **passed**.
+- `docker compose build api`: **passed**. Existing PostgreSQL/API containers
+  were healthy; `/api/v1/health` and `/api/v1/ready` returned HTTP 200, with
+  readiness reporting database `ok`. No volume reset or destructive migration
+  was performed.
+- Root and frontend `npm ls --depth=0`: **passed** with no invalid,
+  extraneous, or missing packages.
+- Root/frontend `npm audit --json`: each reported 1 critical and 9 moderate
+  development-tree findings. Root `npm audit --omit=dev --json`: **0
+  vulnerabilities**. No audit fix or dependency update was run.
+- GitHub CLI/remote CI inspection: **not available** because `gh` is not
+  installed/authenticated.
+
+### Closeout conclusion
+
+No verified code regression or production dependency vulnerability was found.
+At the time of this historical record, the root format command was affected by
+the intentionally untracked `gemini.md`, and remote CI evidence was still
+unavailable through the GitHub CLI. The separate closeout below records that
+the five-document Prettier check passed and that remote evidence was later
+obtained through Run #48. Existing business/security decisions and limited
+role-based E2E coverage remain deferred separately.
+
+---
+
+## Phase 7.6 Final Documentation Closeout — 9 December 2026
+
+### Historical implementation evidence
+
+- SF-09: `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4` — master-data lifecycle,
+  inactive-resource behavior, stock clearance, and related integration tests.
+- SF-11: `c55120e3da5a7cb6ca21a0de7d5e264b11536b39` — modal accessibility
+  lifecycle and keyboard/focus tests.
+- SF-12: `b048817286c3a4fc8a1618d31b4bc6db413d7504` — retained-data/refetch
+  error visibility and retry messaging.
+- SF-13: implementation behavior is covered by SF-09 tests, but no business
+  decision or acceptance is recorded in [DECISIONS.md](./DECISIONS.md).
+- SF-14: HEAD `17619ce36885b00d895bef27a4e6c9e5fb8865a1` includes part of the
+  frontend/category cleanup; the full acceptance criteria remain open.
+
+### Git state
+
+- Local branch: `main`.
+- HEAD: `17619ce36885b00d895bef27a4e6c9e5fb8865a1`.
+- `origin/main` matches HEAD.
+- The five documentation files in this closeout are local uncommitted changes.
+- `gemini.md` is an untracked local file outside the requested scope.
+
+### Remote GitHub Actions evidence
+
+- Workflow: **StockFlow CI**.
+- Run: **#48** — https://github.com/zeineddinbachtiar/Stockflow/actions/runs/48112213085.
+- Commit: `17619ce36885b00d895bef27a4e6c9e5fb8865a1`.
+- Result: **Success**.
+- **Quality, Tests and Docker Build:** ESLint, Prettier, TypeScript checks,
+  backend build, production dependency audit, integration tests, Playwright
+  browser E2E, Docker Compose validation, and Docker image build passed.
+- **Frontend Quality, Tests and Build:** frontend ESLint, tests with coverage,
+  and frontend build passed.
+
+### Local Docker evidence
+
+- Docker Engine and Compose were active.
+- `docker compose config --quiet`: **passed**.
+- `docker compose build api`: **passed**.
+- API and PostgreSQL containers were healthy.
+- Health and readiness endpoints returned HTTP 200; database readiness was
+  `ok`.
+- No volume reset or destructive migration was performed.
+
+### Documentation and dependency checks
+
+- `npx prettier --check README.md docs/KNOWN_ISSUES.md docs/PROJECT_STATUS.md docs/ROADMAP.md docs/VALIDATION_LOG.md`: **passed** — all five files use Prettier code style.
+- Production dependency audit `npm audit --omit=dev`: **passed in CI**.
+- Development dependency audits still report **1 critical and 9 moderate**
+  findings and require follow-up; the complete dependency tree is not free of
+  vulnerabilities.
+
+### Remaining validation boundaries
+
+- The browser E2E evidence is one ADMIN order-lifecycle smoke workflow, not a
+  full role-based Sales/Warehouse E2E matrix.
+- SIGINT/SIGTERM interruption behavior remains untested.
+- Targeted validation is not full coverage and does not close SF-13 or all
+  SF-14 acceptance criteria.
+
 ## Validation Rules and Evidence Classification
 
 - A targeted test result applies only to the named files, commands, and

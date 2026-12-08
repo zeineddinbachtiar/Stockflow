@@ -544,7 +544,7 @@ The E2E runner includes Windows Job Object process containment and a POSIX proce
 
 The current workflow does not establish a complete Sales/Warehouse role-based E2E matrix.
 
-The E2E workflow has passed local Windows validation, but Playwright E2E execution is not yet part of the GitHub Actions CI workflow.
+The E2E workflow has passed local Windows validation and is included in the GitHub Actions CI workflow. The local scenario remains a focused ADMIN flow, not a complete role-based matrix.
 
 ### TypeScript, Lint, Formatting, and Build
 
@@ -679,6 +679,7 @@ The current workflow includes two quality jobs.
 - Application build.
 - Production dependency security audit using `npm audit --omit=dev`.
 - Backend integration tests.
+- Playwright full-stack browser E2E.
 - Docker Compose configuration validation.
 - Docker image build.
 
@@ -695,7 +696,12 @@ Workflow definition:
 .github/workflows/ci.yml
 ```
 
-**CI limitation:** The current workflow does not install Playwright browsers or execute the full-stack browser E2E workflow. E2E validation is currently a separate local test procedure.
+The latest recorded GitHub Actions validation is StockFlow CI run #48 for
+commit `17619ce36885b00d895bef27a4e6c9e5fb8865a1`:
+https://github.com/zeineddinbachtiar/Stockflow/actions/runs/48112213085.
+Both quality jobs succeeded, including the Playwright browser E2E step in the
+backend/Docker job. The E2E coverage remains one ADMIN order-lifecycle smoke
+workflow, not a complete Sales/Warehouse role-based E2E matrix.
 
 ## Project Structure
 
@@ -769,9 +775,13 @@ StockFlow has an established backend API, React frontend, relational database sc
 
 The project has also passed a local full-stack ADMIN order lifecycle E2E smoke workflow using a real browser, API, and PostgreSQL database.
 
-The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is not yet included in CI.
+The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI run #48 passed.
 
-Outstanding work includes master-data lifecycle consistency, modal accessibility, stale-data error feedback, user access governance, refresh-session hardening, frontend maintainability, documentation cleanup, and final CI/release readiness.
+Outstanding work includes SF-13 category deactivation policy, SF-14's remaining
+documentation/frontend cleanup acceptance criteria, user access governance,
+refresh-session hardening, and final CI/release readiness. SF-09, SF-11, and
+SF-12 are committed. The focused E2E workflow remains one ADMIN flow rather
+than a complete role-based matrix. Security follow-up remains open.
 
 Project progress and evidence are tracked in:
 
