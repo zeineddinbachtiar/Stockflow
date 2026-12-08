@@ -172,10 +172,7 @@ export async function updateExistingCategory(
 }
 
 /**
- * Deactivate an active category without deleting it.
- */
-/**
- * Deactivate a category only when no active products use it.
+ * Deactivate an active category without deleting it or changing its product associations.
  */
 export async function deactivateExistingCategory(
   id: string,
