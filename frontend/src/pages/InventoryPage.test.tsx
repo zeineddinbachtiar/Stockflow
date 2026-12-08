@@ -85,6 +85,7 @@ const success = <T,>(data: T) => ({ status: "success" as const, data });
 function installInventoryHandlers(
   initialInventory: InventoryBalance = inventory,
   availableProducts: Product[] = [product],
+  availableWarehouses: Warehouse[] = [warehouse],
 ) {
   let current = { ...initialInventory };
   let receiptPayload: unknown;
@@ -103,7 +104,12 @@ function installInventoryHandlers(
     ),
     http.get(`${API_URL}/warehouses`, () =>
       HttpResponse.json(
-        success({ warehouses: [warehouse], total: 1, limit: 100, offset: 0 }),
+        success({
+          warehouses: availableWarehouses,
+          total: availableWarehouses.length,
+          limit: 100,
+          offset: 0,
+        }),
       ),
     ),
     http.get(`${API_URL}/products`, () =>
@@ -851,6 +857,44 @@ describe("InventoryPage", () => {
     expect(
       screen.queryByRole("button", { name: "Apply adjustment" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("labels inactive warehouses and opens clearance from their inventory row", async () => {
+    const user = userEvent.setup();
+    const inactiveWarehouse = { ...warehouse, isActive: false };
+    const inactiveInventory: InventoryBalance = {
+      ...inventory,
+      warehouseIsActive: false,
+      warehouseCode: inactiveWarehouse.code,
+      warehouseName: inactiveWarehouse.name,
+    };
+    const handlers = installInventoryHandlers(inactiveInventory, [product], []);
+
+    renderWithProviders(<InventoryPage />, "WAREHOUSE_STAFF");
+    await screen.findByText(inactiveWarehouse.name);
+    expect(
+      screen.getByText("Inactive", { selector: "span" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Issue" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelectorAll("select")[0]).toHaveValue(
+      inactiveWarehouse.id,
+    );
+    expect(dialog.querySelector('input[type="number"]')).toBeInTheDocument();
+    await user.type(dialog.querySelector('input[type="number"]')!, "1");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Issue stock" }),
+    );
+
+    await waitFor(() =>
+      expect(handlers.getIssuePayload()).toMatchObject({
+        warehouseId: inactiveWarehouse.id,
+        productId: product.id,
+        quantity: 1,
+      }),
+    );
   });
 
   it("does not offer inactive products as receipt options", async () => {

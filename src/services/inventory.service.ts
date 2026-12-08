@@ -12,7 +12,7 @@ import {
   updateInventoryQuantity,
   updateInventoryReorderLevel,
 } from "../repositories/inventory.repositories";
-import { lockActiveWarehouse } from "../repositories/warehouse.repositories";
+import { lockWarehouseRegardlessOfStatus } from "../repositories/warehouse.repositories";
 
 import {
   insertStockMovement,
@@ -103,15 +103,15 @@ async function executeStockMovement(
   try {
     await client.query("BEGIN");
 
-    // Step 1: Lock and validate the active warehouse.
-    const warehouseIsActive = await lockActiveWarehouse(client, warehouseId);
+    // Lock the warehouse in every operation so deactivation serializes with
+    // stock changes. Only clearance may proceed while it is inactive.
+    const warehouse = await lockWarehouseRegardlessOfStatus(
+      client,
+      warehouseId,
+    );
 
-    if (!warehouseIsActive) {
-      throw new AppError(
-        404,
-        "WAREHOUSE_NOT_FOUND",
-        "Active warehouse not found.",
-      );
+    if (!warehouse) {
+      throw new AppError(404, "WAREHOUSE_NOT_FOUND", "Warehouse not found.");
     }
 
     // Step 2: Lock and validate the active product.
@@ -125,11 +125,13 @@ async function executeStockMovement(
       movementType === "ISSUE" ||
       (movementType === "ADJUSTMENT" && quantityDelta < 0);
 
-    if (!product.is_active && !isStockClearance) {
+    if ((!warehouse.is_active || !product.is_active) && !isStockClearance) {
       throw new AppError(
         409,
-        "PRODUCT_INACTIVE",
-        "Inactive products only allow stock clearance.",
+        !warehouse.is_active ? "WAREHOUSE_INACTIVE" : "PRODUCT_INACTIVE",
+        !warehouse.is_active
+          ? "Inactive warehouses only allow stock clearance."
+          : "Inactive products only allow stock clearance.",
       );
     }
 

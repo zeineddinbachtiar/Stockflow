@@ -31,14 +31,16 @@ import {
   lockCustomer,
   lockOrderInventoryBalance,
   lockProductsRegardlessOfStatus,
-  lockWarehouseRegardlessOfStatus,
   markOrderCancelled,
   markOrderConfirmed,
   updateDraftOrder,
   updateOrderInventoryQuantity,
 } from "../repositories/order.repositories";
 
-import { lockActiveWarehouse } from "../repositories/warehouse.repositories";
+import {
+  lockActiveWarehouse,
+  lockWarehouseRegardlessOfStatus,
+} from "../repositories/warehouse.repositories";
 
 const MAX_INTEGER = 2147483647;
 
@@ -176,6 +178,7 @@ function toPublicOrder(
     warehouseId: order.warehouse_id,
     warehouseCode: order.warehouse_code,
     warehouseName: order.warehouse_name,
+    warehouseIsActive: order.warehouse_is_active,
     createdBy: order.created_by,
     createdByName: order.created_by_name,
     status: order.status,
@@ -409,10 +412,15 @@ export async function updateOrder(
       throw createOrderError("CUSTOMER_NOT_FOUND");
     }
 
-    const warehouseActive = await lockActiveWarehouse(client, warehouseId);
-
-    if (!warehouseActive) {
-      throw createOrderError("WAREHOUSE_NOT_FOUND");
+    if (warehouseId !== order.warehouse_id) {
+      const warehouseActive = await lockActiveWarehouse(client, warehouseId);
+      if (!warehouseActive) throw createOrderError("WAREHOUSE_NOT_FOUND");
+    } else {
+      const warehouseExists = await lockWarehouseRegardlessOfStatus(
+        client,
+        warehouseId,
+      );
+      if (!warehouseExists) throw createOrderError("WAREHOUSE_NOT_FOUND");
     }
 
     if (input.items !== undefined) {

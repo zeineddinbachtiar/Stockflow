@@ -20,6 +20,7 @@ const ORDER_SELECT = `
     o.warehouse_id,
     w.code AS warehouse_code,
     w.name AS warehouse_name,
+    w.is_active AS warehouse_is_active,
     o.created_by,
     u.full_name AS created_by_name,
     o.status,

@@ -167,7 +167,7 @@ export default function ProductFormDialog({
                   (category) => category.id === product.categoryId,
                 ) && (
                   <option value={product.categoryId}>
-                    Current category ({product.categoryId})
+                    Current category ({product.categoryId}) — inactive
                   </option>
                 )}
             </select>

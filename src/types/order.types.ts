@@ -9,6 +9,7 @@ export interface OrderRecord {
   warehouse_id: string;
   warehouse_code: string;
   warehouse_name: string;
+  warehouse_is_active: boolean;
   created_by: string;
   created_by_name: string;
   status: OrderStatus;
@@ -66,6 +67,7 @@ export interface PublicOrder {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseIsActive: boolean;
   createdBy: string;
   createdByName: string;
   status: OrderStatus;

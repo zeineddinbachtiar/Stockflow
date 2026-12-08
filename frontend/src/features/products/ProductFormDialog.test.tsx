@@ -14,6 +14,13 @@ const category: Category = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
+const inactiveCategory: Category = {
+  ...category,
+  id: "category-inactive",
+  name: "Archived computers",
+  isActive: false,
+};
+
 function submitProductForm() {
   const form = screen.getByRole("dialog").querySelector("form");
 
@@ -104,6 +111,88 @@ describe("ProductFormDialog", () => {
         name: "Save Changes",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("preserves an inactive current category while editing another field", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const product: Product = {
+      id: "product-inactive-category",
+      categoryId: inactiveCategory.id,
+      sku: "OLD-001",
+      name: "Archived product",
+      description: null,
+      unitPrice: "100.00",
+      isActive: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    render(
+      <ProductFormDialog
+        mode="edit"
+        product={product}
+        categories={[category]}
+        categoriesLoading={false}
+        categoriesError={null}
+        isSubmitting={false}
+        submitError={null}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    expect(screen.getByRole("option", { name: /inactive/i })).toHaveValue(
+      inactiveCategory.id,
+    );
+    await user.clear(screen.getByLabelText("Product Name"));
+    await user.type(screen.getByLabelText("Product Name"), "Updated product");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: inactiveCategory.id }),
+    );
+  });
+
+  it("does not offer inactive categories for new assignments but allows an active reassignment", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const product: Product = {
+      id: "product-inactive-category",
+      categoryId: inactiveCategory.id,
+      sku: "OLD-001",
+      name: "Archived product",
+      description: null,
+      unitPrice: "100.00",
+      isActive: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+
+    render(
+      <ProductFormDialog
+        mode="edit"
+        product={product}
+        categories={[category]}
+        categoriesLoading={false}
+        categoriesError={null}
+        isSubmitting={false}
+        submitError={null}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const select = screen.getByLabelText("Category");
+    expect(
+      screen.queryByRole("option", { name: /Archived computers/ }),
+    ).toBeNull();
+    await user.selectOptions(select, category.id);
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: category.id }),
+    );
   });
 
   it("rejects invalid unit prices", async () => {

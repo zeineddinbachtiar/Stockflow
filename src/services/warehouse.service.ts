@@ -6,7 +6,6 @@ import {
   findWarehouseByCode,
   findWarehouseById,
   reactivateWarehouse,
-  hasDraftOrdersForWarehouse,
   lockWarehouseForDeactivation,
   updateWarehouse,
 } from "../repositories/warehouse.repositories";
@@ -195,16 +194,6 @@ export async function deactivateExistingWarehouse(
 
     if (!currentWarehouse || !currentWarehouse.is_active) {
       throw new AppError(404, "WAREHOUSE_NOT_FOUND", "Warehouse not found.");
-    }
-
-    const hasDraftOrders = await hasDraftOrdersForWarehouse(client, id);
-
-    if (hasDraftOrders) {
-      throw new AppError(
-        409,
-        "WAREHOUSE_HAS_DRAFT_ORDERS",
-        "Warehouse cannot be deactivated while draft orders reference it.",
-      );
     }
 
     const deactivatedWarehouse = await deactivateWarehouse(client, id);

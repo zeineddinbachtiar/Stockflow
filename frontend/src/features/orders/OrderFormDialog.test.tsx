@@ -54,6 +54,16 @@ const options = {
   ],
 };
 
+const inactiveWarehouse = {
+  id: "warehouse-inactive",
+  code: "WH-OLD",
+  name: "Old warehouse",
+  address: null,
+  isActive: false,
+  createdAt: "2026-01-01",
+  updatedAt: "2026-01-01",
+};
+
 describe("OrderFormDialog", () => {
   it("validates required values", async () => {
     render(
@@ -159,5 +169,139 @@ describe("OrderFormDialog", () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("retains an inactive draft warehouse and allows changing to an active one", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const order = {
+      id: "order-001",
+      orderNumber: "SO-001",
+      customerId: "1",
+      customerCode: "CUST-001",
+      customerName: "Maju",
+      warehouseId: inactiveWarehouse.id,
+      warehouseCode: inactiveWarehouse.code,
+      warehouseName: inactiveWarehouse.name,
+      warehouseIsActive: false,
+      createdBy: "user-1",
+      createdByName: "Sales",
+      status: "DRAFT" as const,
+      orderedAt: "2026-01-01",
+      confirmedAt: null,
+      cancelledAt: null,
+      createdAt: "2026-01-01",
+      updatedAt: "2026-01-01",
+      itemCount: 1,
+      totalAmount: "10000",
+      items: [
+        {
+          id: "item-001",
+          productId: "3",
+          productSku: "SKU-001",
+          productName: "Widget",
+          quantity: 1,
+          unitPrice: "10000",
+          lineTotal: "10000",
+        },
+      ],
+    };
+
+    render(
+      <OrderFormDialog
+        mode="edit"
+        order={order}
+        {...options}
+        isSubmitting={false}
+        submitError={null}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const warehouseSelect = screen.getByLabelText("Warehouse");
+    expect(warehouseSelect).toHaveValue(inactiveWarehouse.id);
+    expect(
+      screen.getByRole("option", { name: /Inactive — current/ }),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(warehouseSelect, options.warehouses[0]!.id);
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(onSubmit).toHaveBeenCalledWith({ warehouseId: "2" });
+  });
+
+  it("allows saving an existing draft without changing its inactive warehouse", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const order = {
+      id: "order-002",
+      orderNumber: "SO-002",
+      customerId: "1",
+      customerCode: "CUST-001",
+      customerName: "Maju",
+      warehouseId: inactiveWarehouse.id,
+      warehouseCode: inactiveWarehouse.code,
+      warehouseName: inactiveWarehouse.name,
+      warehouseIsActive: false,
+      createdBy: "user-1",
+      createdByName: "Sales",
+      status: "DRAFT" as const,
+      orderedAt: "2026-01-01",
+      confirmedAt: null,
+      cancelledAt: null,
+      createdAt: "2026-01-01",
+      updatedAt: "2026-01-01",
+      itemCount: 1,
+      totalAmount: "10000",
+      items: [
+        {
+          id: "item-002",
+          productId: "3",
+          productSku: "SKU-001",
+          productName: "Widget",
+          quantity: 1,
+          unitPrice: "10000",
+          lineTotal: "10000",
+        },
+      ],
+    };
+
+    render(
+      <OrderFormDialog
+        mode="edit"
+        order={order}
+        {...options}
+        isSubmitting={false}
+        submitError={null}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const quantity = screen.getByLabelText("Quantity");
+    await user.clear(quantity);
+    await user.type(quantity, "2");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    expect(onSubmit).toHaveBeenCalledWith({
+      items: [{ productId: "3", quantity: 2 }],
+    });
+  });
+
+  it("does not offer an inactive warehouse for a new draft", () => {
+    render(
+      <OrderFormDialog
+        mode="create"
+        {...options}
+        warehouses={[...options.warehouses, inactiveWarehouse]}
+        isSubmitting={false}
+        submitError={null}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("option", { name: /WH-OLD/ }),
+    ).not.toBeInTheDocument();
   });
 });

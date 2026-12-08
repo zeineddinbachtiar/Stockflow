@@ -88,14 +88,19 @@ export default function InventoryOperationDialog({
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const isReorder = mode === "reorder";
+  const isInactiveResource = Boolean(
+    inventory && (!inventory.productIsActive || !inventory.warehouseIsActive),
+  );
   const isInactiveClearance =
-    Boolean(inventory && !inventory.productIsActive) &&
-    (mode === "issue" || mode === "adjustment");
+    isInactiveResource && (mode === "issue" || mode === "adjustment");
   const optionsUnavailable =
     !isReorder &&
-    (warehousesLoading ||
-      warehouses.length === 0 ||
-      (!isInactiveClearance && (productsLoading || products.length === 0)));
+    ((isInactiveResource && !isInactiveClearance) ||
+      (!isInactiveClearance &&
+        (warehousesLoading ||
+          warehouses.length === 0 ||
+          productsLoading ||
+          products.length === 0)));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,7 +145,9 @@ export default function InventoryOperationDialog({
 
       if (isInactiveClearance && delta > 0) {
         setValidationError(
-          "Inactive products only allow negative stock adjustments.",
+          inventory?.productIsActive === false
+            ? "Inactive products only allow negative stock adjustments."
+            : "Inactive warehouses only allow negative stock adjustments.",
         );
         return;
       }
@@ -220,16 +227,21 @@ export default function InventoryOperationDialog({
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50 disabled:bg-slate-50"
               >
                 <option value="">Select warehouse</option>
-                {warehouses.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {warehouse.code} — {warehouse.name}
-                  </option>
-                ))}
+                {warehouses
+                  .filter((warehouse) => warehouse.isActive)
+                  .map((warehouse) => (
+                    <option key={warehouse.id} value={warehouse.id}>
+                      {warehouse.code} — {warehouse.name}
+                    </option>
+                  ))}
                 {inventory &&
                   !warehouses.some(
-                    (warehouse) => warehouse.id === inventory.warehouseId,
+                    (warehouse) =>
+                      warehouse.id === inventory.warehouseId &&
+                      warehouse.isActive,
                   ) && (
                     <option value={inventory.warehouseId}>
+                      {!inventory.warehouseIsActive && "(Inactive) "}
                       {inventory.warehouseCode} — {inventory.warehouseName}
                     </option>
                   )}

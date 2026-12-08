@@ -841,7 +841,7 @@ export default function OrdersPage() {
                     <Pencil size={15} /> Edit Draft
                   </button>
                 )}
-                {isDetailDraft && canConfirm && (
+                {isDetailDraft && canConfirm && detail.warehouseIsActive && (
                   <button
                     type="button"
                     disabled={workflowMutation.isPending}
@@ -851,6 +851,13 @@ export default function OrdersPage() {
                     <Check size={15} />{" "}
                     {action === "confirm" ? "Confirming..." : "Confirm Order"}
                   </button>
+                )}
+                {isDetailDraft && canConfirm && !detail.warehouseIsActive && (
+                  <p className="w-full rounded-lg bg-amber-50 p-3 text-sm text-amber-700">
+                    This draft cannot be confirmed while its warehouse is
+                    inactive. Edit the draft and choose an active warehouse
+                    first.
+                  </p>
                 )}
                 {canCancelDetail && (
                   <button

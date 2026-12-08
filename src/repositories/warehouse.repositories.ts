@@ -208,6 +208,22 @@ export async function lockActiveWarehouse(
   return result.rows.length > 0;
 }
 
+/** Lock a warehouse while allowing either lifecycle state. */
+export async function lockWarehouseRegardlessOfStatus(
+  client: PoolClient,
+  warehouseId: string,
+): Promise<{ is_active: boolean } | null> {
+  const result = await client.query<{ is_active: boolean }>(
+    `SELECT is_active
+     FROM warehouses
+     WHERE id = $1
+     FOR SHARE`,
+    [warehouseId],
+  );
+
+  return result.rows[0] ?? null;
+}
+
 export async function lockWarehouseForDeactivation(
   client: PoolClient,
   id: string,

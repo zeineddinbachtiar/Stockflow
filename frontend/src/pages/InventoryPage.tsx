@@ -501,6 +501,11 @@ export default function InventoryPage() {
                           <p className="mt-0.5 text-xs text-slate-500">
                             {item.warehouseCode}
                           </p>
+                          {!item.warehouseIsActive && (
+                            <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                              Inactive
+                            </span>
+                          )}
                         </td>
                         <td data-label="Product" className="px-3 py-4">
                           <p className="font-semibold text-slate-800">

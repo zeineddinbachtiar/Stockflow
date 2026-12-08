@@ -9,7 +9,6 @@ import {
   findCategoryByName,
   reactivateCategory,
   updateCategory,
-  countActiveProductsByCategory,
   lockCategoryForLifecycle,
 } from "../repositories/category.repositories";
 
@@ -190,22 +189,6 @@ export async function deactivateExistingCategory(
 
     if (!currentCategory || !currentCategory.is_active) {
       throw new AppError(404, "CATEGORY_NOT_FOUND", "Category not found.");
-    }
-
-    const activeProductCount = await countActiveProductsByCategory(client, id);
-
-    if (activeProductCount > 0) {
-      const usage =
-        activeProductCount === 1
-          ? "1 active product still uses it"
-          : `${activeProductCount} active products still use it`;
-
-      throw new AppError(
-        409,
-        "CATEGORY_HAS_ACTIVE_PRODUCTS",
-        `Cannot deactivate this category because ${usage}. Move or deactivate those products first.`,
-        { activeProductCount },
-      );
     }
 
     const deactivatedCategory = await deactivateCategory(client, id);

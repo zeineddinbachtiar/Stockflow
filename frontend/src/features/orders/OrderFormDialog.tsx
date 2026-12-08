@@ -307,16 +307,20 @@ export default function OrderFormDialog({
                 className={inputClass}
               >
                 <option value="">Select warehouse</option>
-                {warehouses.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {warehouse.code} — {warehouse.name}
-                  </option>
-                ))}
+                {warehouses
+                  .filter((warehouse) => warehouse.isActive)
+                  .map((warehouse) => (
+                    <option key={warehouse.id} value={warehouse.id}>
+                      {warehouse.code} — {warehouse.name}
+                    </option>
+                  ))}
                 {order &&
                   !warehouses.some(
-                    (warehouse) => warehouse.id === order.warehouseId,
+                    (warehouse) =>
+                      warehouse.id === order.warehouseId && warehouse.isActive,
                   ) && (
                     <option value={order.warehouseId}>
+                      {!order.warehouseIsActive && "(Inactive — current) "}
                       {order.warehouseCode} — {order.warehouseName}
                     </option>
                   )}

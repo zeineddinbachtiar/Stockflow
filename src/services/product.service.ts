@@ -175,25 +175,13 @@ export async function updateExistingProduct(
 
     const targetCategoryId = input.categoryId ?? currentProduct.category_id;
 
-    const categoryIsActive = await lockActiveCategoryForProduct(
-      client,
-      targetCategoryId,
-    );
-
-    if (!categoryIsActive) {
-      if (input.categoryId !== undefined) {
-        throw new AppError(
-          404,
-          "CATEGORY_NOT_FOUND",
-          "Active category not found.",
-        );
-      }
-
-      throw new AppError(
-        409,
-        "PRODUCT_CATEGORY_INACTIVE",
-        "This product is linked to an inactive category. Assign it to an active category before updating it.",
-      );
+    // An unchanged relationship remains valid even when its category is
+    // inactive. New assignments must target an active category.
+    if (
+      input.categoryId !== undefined &&
+      input.categoryId !== currentProduct.category_id
+    ) {
+      await ensureActiveCategory(client, targetCategoryId);
     }
 
     const normalizedInput: UpdateProductInput = {};

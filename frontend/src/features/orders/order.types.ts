@@ -19,6 +19,7 @@ export interface Order {
   warehouseId: string;
   warehouseCode: string;
   warehouseName: string;
+  warehouseIsActive: boolean;
   createdBy: string;
   createdByName: string;
   status: OrderStatus;

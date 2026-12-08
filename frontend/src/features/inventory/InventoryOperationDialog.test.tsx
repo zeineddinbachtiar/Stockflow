@@ -47,16 +47,24 @@ const inventory: InventoryBalance = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
-function renderDialog(mode: InventoryOperation, isSubmitting = false) {
+function renderDialog(
+  mode: InventoryOperation,
+  isSubmitting = false,
+  selectedInventory?: InventoryBalance,
+  selectedWarehouse: Warehouse = warehouse,
+  selectedProduct: Product = product,
+) {
   const onSubmit = vi.fn();
   const onClose = vi.fn();
 
   render(
     <InventoryOperationDialog
       mode={mode}
-      inventory={mode === "reorder" ? inventory : undefined}
-      warehouses={[warehouse]}
-      products={[product]}
+      inventory={
+        selectedInventory ?? (mode === "reorder" ? inventory : undefined)
+      }
+      warehouses={[selectedWarehouse]}
+      products={[selectedProduct]}
       warehousesLoading={false}
       productsLoading={false}
       warehousesError={null}
@@ -169,6 +177,88 @@ describe("InventoryOperationDialog", () => {
       within(dialog).getByRole("button", { name: "Cancel" }),
     ).toBeDisabled();
 
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("allows issue and negative adjustment from an inactive warehouse", async () => {
+    const user = userEvent.setup();
+    const inactiveWarehouse = { ...warehouse, isActive: false };
+    const selected = { ...inventory, warehouseIsActive: false };
+
+    const issue = renderDialog("issue", false, selected, inactiveWarehouse);
+    const issueDialog = screen.getByRole("dialog");
+    await user.type(issueDialog.querySelector('input[type="number"]')!, "2");
+    fireEvent.submit(issueDialog.querySelector("form")!);
+    expect(issue.onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ warehouseId: warehouse.id, quantity: 2 }),
+    );
+
+    const adjustment = renderDialog(
+      "adjustment",
+      false,
+      selected,
+      inactiveWarehouse,
+    );
+    const adjustmentDialog = screen.getAllByRole("dialog").at(-1)!;
+    await user.type(
+      adjustmentDialog.querySelector('input[type="number"]')!,
+      "-2",
+    );
+    await user.type(adjustmentDialog.querySelector("textarea")!, "Clearance");
+    fireEvent.submit(adjustmentDialog.querySelector("form")!);
+    expect(adjustment.onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ quantityDelta: -2 }),
+    );
+  });
+
+  it("blocks positive operations while leaving negative-balance validation to the backend", async () => {
+    const user = userEvent.setup();
+    const inactiveWarehouse = { ...warehouse, isActive: false };
+    const selected = {
+      ...inventory,
+      warehouseIsActive: false,
+      productIsActive: false,
+      quantityOnHand: 2,
+    };
+    const { onSubmit } = renderDialog(
+      "adjustment",
+      false,
+      selected,
+      inactiveWarehouse,
+      { ...product, isActive: false },
+    );
+    const dialog = screen.getByRole("dialog");
+    const quantity = dialog.querySelector('input[type="number"]')!;
+
+    await user.type(quantity, "1");
+    await user.type(dialog.querySelector("textarea")!, "Invalid increase");
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Inactive products only allow negative stock adjustments.",
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(quantity);
+    await user.type(quantity, "-3");
+    fireEvent.submit(dialog.querySelector("form")!);
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ quantityDelta: -3 }),
+    );
+  });
+
+  it("blocks receipt into an inactive warehouse", () => {
+    const inactiveWarehouse = { ...warehouse, isActive: false };
+    const selected = { ...inventory, warehouseIsActive: false };
+    const { onSubmit } = renderDialog(
+      "receipt",
+      false,
+      selected,
+      inactiveWarehouse,
+    );
+    const dialog = screen.getByRole("dialog");
+
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.submit(dialog.querySelector("form")!);
     expect(onSubmit).not.toHaveBeenCalled();
   });

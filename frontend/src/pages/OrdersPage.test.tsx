@@ -36,6 +36,7 @@ const baseOrder = {
   warehouseId: "2",
   warehouseCode: "WH-001",
   warehouseName: "Main",
+  warehouseIsActive: true,
   createdBy: "user-1",
   createdByName: "Sales",
   status: "DRAFT" as const,
@@ -968,6 +969,42 @@ describe("OrdersPage", () => {
     await screen.findByRole("heading", { name: "Order Detail" });
     expect(screen.getByRole("button", { name: "Edit Draft" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Confirm Order" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Cancel Order" })).toBeEnabled();
+  });
+
+  it("hides confirmation and explains inactive warehouse drafts", async () => {
+    installHandlers();
+    const user = userEvent.setup();
+    const inactiveOrder = {
+      ...baseOrder,
+      warehouseId: "warehouse-inactive",
+      warehouseCode: "WH-OLD",
+      warehouseName: "Old warehouse",
+      warehouseIsActive: false,
+    };
+    server.use(
+      http.get(`${API_URL}/orders`, () =>
+        HttpResponse.json({
+          status: "success",
+          data: { orders: [inactiveOrder], total: 1, limit: 10, offset: 0 },
+        }),
+      ),
+      http.get(`${API_URL}/orders/11`, () =>
+        HttpResponse.json({
+          status: "success",
+          data: { order: inactiveOrder },
+        }),
+      ),
+    );
+
+    renderPage("ADMIN");
+    await screen.findByText("SO-001");
+    await user.click(screen.getByRole("button", { name: "View" }));
+    await screen.findByRole("heading", { name: "Order Detail" });
+
+    expect(screen.queryByRole("button", { name: "Confirm Order" })).toBeNull();
+    expect(screen.getByText(/warehouse is inactive/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Draft" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Cancel Order" })).toBeEnabled();
   });
 
