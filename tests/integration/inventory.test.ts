@@ -39,6 +39,7 @@ let warehouseToken = "";
 let salesToken = "";
 
 let inventory: InventoryRecord | null = null;
+let categoryId = "";
 let baselineQuantity = 0;
 let expectedQuantity = 0;
 let baselineReorderLevel = 0;
@@ -189,6 +190,13 @@ before(async () => {
 
   inventory = selected;
 
+  const categoryResult = await pool.query<{ category_id: string }>(
+    `SELECT category_id FROM products WHERE id = $1`,
+    [selected.productId],
+  );
+  categoryId = categoryResult.rows[0]?.category_id ?? "";
+  assert.ok(categoryId, "Seeded inventory product category is missing.");
+
   baselineQuantity = selected.quantityOnHand;
   expectedQuantity = baselineQuantity;
   baselineReorderLevel = selected.reorderLevel;
@@ -314,6 +322,104 @@ test("inventory pagination returns the requested page size", async () => {
 
   assert.ok(items);
   assert.equal(items.length, 1);
+});
+
+
+
+test("inventory supports category and trimmed name/SKU search filters", async () => {
+  if (inventory === null) {
+    throw new Error("Inventory fixture is missing.");
+  }
+
+  const selectedInventory = inventory;
+  assert.ok(categoryId);
+
+  const nameSearch = await request(app)
+    .get("/api/v1/inventory")
+    .query({
+      categoryId,
+      search: `  ${selectedInventory.productName}  `,
+      limit: 10,
+    })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(nameSearch, 200);
+
+  const nameItems = nameSearch.body.data?.inventory as
+    | InventoryRecord[]
+    | undefined;
+
+  assert.equal(nameSearch.body.data?.total, 2);
+  assert.equal(nameItems?.length, 2);
+  assert.deepEqual(
+    nameItems?.map((item) => item.warehouseCode),
+    ["WH-JKT", "WH-SBY"],
+  );
+  assert.ok(
+    nameItems?.every(
+      (item) => item.productId === selectedInventory.productId,
+    ),
+  );
+  assert.equal(nameItems?.[0]?.id, selectedInventory.id);
+
+  const skuSearch = await request(app)
+    .get("/api/v1/inventory")
+    .query({ search: selectedInventory.productSku, limit: 10 })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(skuSearch, 200);
+
+  const skuItems = skuSearch.body.data?.inventory as
+    | InventoryRecord[]
+    | undefined;
+
+  assert.equal(skuSearch.body.data?.total, 2);
+  assert.equal(skuItems?.length, 2);
+  assert.deepEqual(
+    skuItems?.map((item) => item.warehouseCode),
+    ["WH-JKT", "WH-SBY"],
+  );
+  assert.ok(
+    skuItems?.every(
+      (item) => item.productId === selectedInventory.productId,
+    ),
+  );
+  assert.equal(skuItems?.[0]?.id, selectedInventory.id);
+});
+
+
+
+test("inventory search escapes LIKE wildcard characters", async () => {
+  const response = await request(app)
+    .get("/api/v1/inventory")
+    .query({ search: "%", limit: 100 })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(response, 200);
+  assert.equal(response.body.data?.total, 0);
+  assert.deepEqual(response.body.data?.inventory, []);
+});
+
+test("inventory combines filters and keeps count aligned with pagination", async () => {
+  assert.ok(inventory);
+  assert.ok(categoryId);
+
+  const response = await request(app)
+    .get("/api/v1/inventory")
+    .query({
+      categoryId,
+      warehouseId: inventory.warehouseId,
+      productId: inventory.productId,
+      search: inventory.productSku,
+      lowStock: inventory.isLowStock,
+      limit: 1,
+      offset: 0,
+    })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(response, 200);
+  assert.equal(response.body.data?.total, 1);
+  assert.equal(response.body.data?.inventory.length, 1);
 });
 
 // --------------------------------------------------
@@ -966,6 +1072,22 @@ test("inventory rejects invalid lowStock query values", async () => {
     .set("Authorization", `Bearer ${adminToken}`);
 
   expectStatus(response, 400);
+});
+
+test("inventory rejects invalid categoryId and overlong search values", async () => {
+  const invalidCategory = await request(app)
+    .get("/api/v1/inventory")
+    .query({ categoryId: "not-a-positive-id" })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(invalidCategory, 400);
+
+  const overlongSearch = await request(app)
+    .get("/api/v1/inventory")
+    .query({ search: "x".repeat(101) })
+    .set("Authorization", `Bearer ${adminToken}`);
+
+  expectStatus(overlongSearch, 400);
 });
 
 test("stock movements reject invalid movementType filters", async () => {

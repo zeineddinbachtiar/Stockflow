@@ -89,6 +89,14 @@ export const inventoryQuerySchema = z
   .object({
     warehouseId: positiveIdSchema.optional(),
     productId: positiveIdSchema.optional(),
+    categoryId: positiveIdSchema.optional(),
+
+    search: z
+      .string()
+      .trim()
+      .max(100, "Search must not exceed 100 characters.")
+      .optional()
+      .transform((value) => value || undefined),
 
     lowStock: z
       .enum(["true", "false"])

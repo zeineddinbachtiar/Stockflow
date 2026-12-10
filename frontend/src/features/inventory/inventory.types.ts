@@ -44,6 +44,8 @@ export interface InventoryListData {
 export interface InventoryQueryParams {
   warehouseId?: string;
   productId?: string;
+  categoryId?: string;
+  search?: string;
   lowStock?: boolean;
   limit: number;
   offset: number;

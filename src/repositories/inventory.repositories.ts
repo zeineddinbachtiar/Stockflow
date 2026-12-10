@@ -26,6 +26,10 @@ const INVENTORY_SELECT = `
   JOIN products p ON p.id = i.product_id
 `;
 
+function escapeLikePattern(value: string): string {
+  return value.replace(/[!%_]/g, "!$&");
+}
+
 /**
  * Retrieve inventory records with optional filters and pagination.
  */
@@ -45,6 +49,19 @@ export async function findAllInventory(
     conditions.push(`i.product_id = $${values.length}`);
   }
 
+  if (query.categoryId !== undefined) {
+    values.push(query.categoryId);
+    conditions.push(`p.category_id = $${values.length}`);
+  }
+
+  if (query.search !== undefined) {
+    values.push(escapeLikePattern(query.search));
+    conditions.push(
+      `(p.name ILIKE '%' || $${values.length} || '%' ESCAPE '!'
+        OR p.sku ILIKE '%' || $${values.length} || '%' ESCAPE '!')`,
+    );
+  }
+
   if (query.lowStock !== undefined) {
     conditions.push(
       query.lowStock
@@ -59,6 +76,7 @@ export async function findAllInventory(
   const countResult = await pool.query<{ total: string }>(
     `SELECT COUNT(*)::text AS total
      FROM inventory i
+     JOIN products p ON p.id = i.product_id
      ${whereClause}`,
     values,
   );

@@ -37,6 +37,8 @@ export interface PublicInventory {
 export interface InventoryQuery {
   warehouseId?: string;
   productId?: string;
+  categoryId?: string;
+  search?: string;
   lowStock?: boolean;
   limit: number;
   offset: number;

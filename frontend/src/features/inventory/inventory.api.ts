@@ -22,6 +22,8 @@ export async function getInventory(
 
   if (params.warehouseId) query.set("warehouseId", params.warehouseId);
   if (params.productId) query.set("productId", params.productId);
+  if (params.categoryId) query.set("categoryId", params.categoryId);
+  if (params.search) query.set("search", params.search);
   if (params.lowStock !== undefined) {
     query.set("lowStock", String(params.lowStock));
   }

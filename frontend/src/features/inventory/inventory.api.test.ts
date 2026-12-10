@@ -42,6 +42,8 @@ describe("Inventory API", () => {
         const url = new URL(request.url);
         expect(url.searchParams.get("warehouseId")).toBe("warehouse-001");
         expect(url.searchParams.get("productId")).toBe("product-001");
+        expect(url.searchParams.get("categoryId")).toBe("category-001");
+        expect(url.searchParams.get("search")).toBe("Laptop");
         expect(url.searchParams.get("lowStock")).toBe("true");
         expect(url.searchParams.get("limit")).toBe("10");
         expect(url.searchParams.get("offset")).toBe("20");
@@ -57,6 +59,8 @@ describe("Inventory API", () => {
       getInventory(TOKEN, {
         warehouseId: "warehouse-001",
         productId: "product-001",
+        categoryId: "category-001",
+        search: "Laptop",
         lowStock: true,
         limit: 10,
         offset: 20,
@@ -67,6 +71,28 @@ describe("Inventory API", () => {
       limit: 10,
       offset: 20,
     });
+  });
+
+  it("omits empty optional filters", async () => {
+    server.use(
+      http.get(`${API_URL}/inventory`, ({ request }) => {
+        const url = new URL(request.url);
+        expect(url.searchParams.has("categoryId")).toBe(false);
+        expect(url.searchParams.has("search")).toBe(false);
+        return HttpResponse.json(
+          envelope({ inventory: [], total: 0, limit: 10, offset: 0 }),
+        );
+      }),
+    );
+
+    await expect(
+      getInventory(TOKEN, {
+        categoryId: "",
+        search: "",
+        limit: 10,
+        offset: 0,
+      }),
+    ).resolves.toMatchObject({ total: 0 });
   });
 
   it("gets a balance detail", async () => {
