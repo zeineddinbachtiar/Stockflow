@@ -2,14 +2,40 @@ import { describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router";
+import type { ReactElement } from "react";
 
 import { server } from "../test/mocks/server";
-import { renderWithProviders } from "../test/renderWithProviders";
+import { renderWithProviders as renderWithQueryProviders } from "../test/renderWithProviders";
 import InventoryPage from "./InventoryPage";
 import type { InventoryBalance } from "../features/inventory/inventory.types";
+import type { Category } from "../features/categories/category.types";
 import type { Product } from "../features/products/product.types";
 import type { Warehouse } from "../features/warehouses/warehouse.types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { UserRole } from "../types/auth.types";
+
+function renderWithProviders(
+  ui: ReactElement,
+  role: UserRole = "ADMIN",
+  initialEntries = ["/inventory"],
+) {
+  return renderWithQueryProviders(
+    <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>,
+    role,
+  );
+}
+
+function LocationProbe() {
+  const location = useLocation();
+
+  return (
+    <output aria-label="Current URL">
+      {location.pathname}
+      {location.search}
+    </output>
+  );
+}
 
 const API_URL = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000/api/v1"
@@ -25,6 +51,14 @@ const warehouse: Warehouse = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
+const inactiveWarehouse: Warehouse = {
+  ...warehouse,
+  id: "warehouse-inactive",
+  code: "WH-OLD",
+  name: "Old Warehouse",
+  isActive: false,
+};
+
 const product: Product = {
   id: "product-001",
   categoryId: "category-001",
@@ -35,6 +69,22 @@ const product: Product = {
   isActive: true,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const activeCategory: Category = {
+  id: "category-001",
+  name: "Computers",
+  description: null,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const inactiveCategory: Category = {
+  ...activeCategory,
+  id: "category-inactive",
+  name: "Discontinued",
+  isActive: false,
 };
 
 const inventory: InventoryBalance = {
@@ -122,6 +172,19 @@ function installInventoryHandlers(
         }),
       ),
     ),
+    http.get(`${API_URL}/categories`, ({ request }) => {
+      const status = new URL(request.url).searchParams.get("status");
+      const categories =
+        status === "inactive" ? [inactiveCategory] : [activeCategory];
+      return HttpResponse.json(
+        success({
+          categories,
+          total: categories.length,
+          limit: 100,
+          offset: 0,
+        }),
+      );
+    }),
     http.post(`${API_URL}/inventory/receipts`, async ({ request }) => {
       receiptPayload = await request.json();
       const payload = receiptPayload as { quantity: number };
@@ -222,6 +285,156 @@ describe("InventoryPage", () => {
     expect(
       screen.getByText("WH-JKT — Jakarta Central Warehouse"),
     ).toBeInTheDocument();
+  });
+
+  it("loads the warehouse deep link and sends it in the first inventory request", async () => {
+    const inventoryUrls: string[] = [];
+    installInventoryHandlers();
+    server.use(
+      http.get(`${API_URL}/inventory`, ({ request }) => {
+        inventoryUrls.push(request.url);
+        return HttpResponse.json(
+          success({ inventory: [inventory], total: 1, limit: 10, offset: 0 }),
+        );
+      }),
+    );
+
+    renderWithProviders(
+      <>
+        <InventoryPage />
+        <LocationProbe />
+      </>,
+      "ADMIN",
+      ["/inventory?warehouseId=warehouse-001"],
+    );
+
+    expect(
+      await screen.findByRole("option", { name: "WH-JKT" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Warehouse" })).toHaveValue(
+      warehouse.id,
+    );
+    expect(new URL(inventoryUrls[0]!).searchParams.get("warehouseId")).toBe(
+      warehouse.id,
+    );
+  });
+
+  it("updates the warehouse URL while preserving unrelated parameters and resets pagination", async () => {
+    const user = userEvent.setup();
+    const secondWarehouse: Warehouse = {
+      ...warehouse,
+      id: "warehouse-002",
+      code: "WH-SBY",
+      name: "Surabaya Warehouse",
+    };
+    const inventoryUrls: string[] = [];
+    installInventoryHandlers(
+      inventory,
+      [product],
+      [warehouse, secondWarehouse],
+    );
+    server.use(
+      http.get(`${API_URL}/inventory`, ({ request }) => {
+        inventoryUrls.push(request.url);
+        return HttpResponse.json(
+          success({ inventory: [inventory], total: 1, limit: 10, offset: 10 }),
+        );
+      }),
+    );
+
+    renderWithProviders(
+      <>
+        <InventoryPage />
+        <LocationProbe />
+      </>,
+      "ADMIN",
+      ["/inventory?warehouseId=warehouse-001&keep=1"],
+    );
+
+    await screen.findByRole("option", { name: "WH-SBY" });
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Warehouse" }),
+      secondWarehouse.id,
+    );
+    expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+      "/inventory?warehouseId=warehouse-002&keep=1",
+    );
+    await waitFor(() => {
+      expect(new URL(inventoryUrls.at(-1)!).searchParams.get("offset")).toBe(
+        "0",
+      );
+    });
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Warehouse" }),
+      "",
+    );
+    expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+      "/inventory?keep=1",
+    );
+    await user.click(screen.getByRole("button", { name: /Reset/ }));
+    expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+      "/inventory?keep=1",
+    );
+    expect(new URL(inventoryUrls.at(-1)!).searchParams.get("offset")).toBe("0");
+  });
+
+  it("lets ADMIN deep-link an inactive warehouse without offering it for stock operations", async () => {
+    installInventoryHandlers(
+      inventory,
+      [product],
+      [warehouse, inactiveWarehouse],
+    );
+    server.use(
+      http.get(`${API_URL}/warehouses`, ({ request }) => {
+        const status = new URL(request.url).searchParams.get("status");
+        const warehouses =
+          status === "inactive" ? [inactiveWarehouse] : [warehouse];
+        return HttpResponse.json(
+          success({ warehouses, total: 1, limit: 100, offset: 0 }),
+        );
+      }),
+    );
+
+    renderWithProviders(<InventoryPage />, "ADMIN", [
+      `/inventory?warehouseId=${inactiveWarehouse.id}`,
+    ]);
+
+    expect(
+      await screen.findByRole("option", { name: /WH-OLD.*Inactive/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Warehouse" })).toHaveValue(
+      inactiveWarehouse.id,
+    );
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: /Receive Stock/ }));
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).queryByRole("option", { name: /WH-OLD/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not request inactive warehouse options for non-ADMIN users", async () => {
+    let inactiveRequests = 0;
+    installInventoryHandlers();
+    server.use(
+      http.get(`${API_URL}/warehouses`, ({ request }) => {
+        if (new URL(request.url).searchParams.get("status") === "inactive") {
+          inactiveRequests += 1;
+        }
+        return HttpResponse.json(
+          success({ warehouses: [warehouse], total: 1, limit: 100, offset: 0 }),
+        );
+      }),
+    );
+
+    renderWithProviders(<InventoryPage />, "SALES_STAFF");
+    expect(
+      await screen.findByRole("option", { name: "WH-JKT" }),
+    ).toBeInTheDocument();
+    expect(inactiveRequests).toBe(0);
   });
 
   const inventoryOperationActions = [
@@ -926,7 +1139,13 @@ describe("InventoryPage", () => {
     let attempts = 0;
     installInventoryHandlers();
     server.use(
-      http.get(`${API_URL}/warehouses`, () => {
+      http.get(`${API_URL}/warehouses`, ({ request }) => {
+        if (new URL(request.url).searchParams.get("status") !== "active") {
+          return HttpResponse.json(
+            success({ warehouses: [], total: 0, limit: 100, offset: 0 }),
+          );
+        }
+
         attempts += 1;
         if (attempts === 1) {
           return HttpResponse.json(
@@ -992,5 +1211,236 @@ describe("InventoryPage", () => {
       }),
     ).toBeInTheDocument();
     expect(attempts).toBe(2);
+  });
+
+  it("loads active categories for every role and inactive categories for ADMIN", async () => {
+    installInventoryHandlers();
+    renderWithProviders(<InventoryPage />);
+
+    expect(
+      await screen.findByRole("option", { name: "Computers" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Discontinued (Inactive)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not request inactive categories for non-admin users", async () => {
+    installInventoryHandlers();
+    let inactiveRequests = 0;
+    server.use(
+      http.get(`${API_URL}/categories`, ({ request }) => {
+        const status = new URL(request.url).searchParams.get("status");
+        if (status === "inactive") {
+          inactiveRequests += 1;
+          return HttpResponse.json({ message: "Forbidden" }, { status: 403 });
+        }
+        return HttpResponse.json(
+          success({
+            categories: [activeCategory],
+            total: 1,
+            limit: 100,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(<InventoryPage />, "SALES_STAFF");
+    expect(
+      await screen.findByRole("option", { name: "Computers" }),
+    ).toBeInTheDocument();
+    expect(inactiveRequests).toBe(0);
+    expect(
+      screen.queryByRole("option", { name: /Inactive/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("sends category, warehouse, product, search, and low-stock filters together", async () => {
+    const user = userEvent.setup();
+    const inventoryUrls: string[] = [];
+    installInventoryHandlers();
+    server.use(
+      http.get(`${API_URL}/inventory`, ({ request }) => {
+        inventoryUrls.push(request.url);
+        return HttpResponse.json(
+          success({ inventory: [inventory], total: 1, limit: 10, offset: 0 }),
+        );
+      }),
+    );
+
+    renderWithProviders(<InventoryPage />);
+    await screen.findByText("Business Laptop");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Warehouse" }),
+      warehouse.id,
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Category" }),
+      activeCategory.id,
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Product" }),
+      product.id,
+    );
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search inventory" }),
+      "LAP-001",
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Low stock" }));
+
+    await waitFor(() => {
+      const params = new URL(inventoryUrls.at(-1)!).searchParams;
+      expect(params.get("warehouseId")).toBe(warehouse.id);
+      expect(params.get("categoryId")).toBe(activeCategory.id);
+      expect(params.get("productId")).toBe(product.id);
+      expect(params.get("search")).toBe("LAP-001");
+      expect(params.get("lowStock")).toBe("true");
+      expect(params.get("offset")).toBe("0");
+    });
+  });
+
+  it("keeps inventory search separate from product option search and resets filters", async () => {
+    const user = userEvent.setup();
+    const inventoryUrls: string[] = [];
+    const productUrls: string[] = [];
+    installInventoryHandlers();
+    server.use(
+      http.get(`${API_URL}/inventory`, ({ request }) => {
+        inventoryUrls.push(request.url);
+        return HttpResponse.json(
+          success({ inventory: [inventory], total: 1, limit: 10, offset: 10 }),
+        );
+      }),
+      http.get(`${API_URL}/products`, ({ request }) => {
+        productUrls.push(request.url);
+        return HttpResponse.json(
+          success({ products: [product], total: 1, limit: 100, offset: 0 }),
+        );
+      }),
+    );
+
+    renderWithProviders(<InventoryPage />);
+    await screen.findByText("Business Laptop");
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search products" }),
+      "BUS",
+    );
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search inventory" }),
+      "SKU",
+    );
+    await waitFor(() => {
+      expect(new URL(productUrls.at(-1)!).searchParams.get("search")).toBe(
+        "BUS",
+      );
+      expect(new URL(inventoryUrls.at(-1)!).searchParams.get("search")).toBe(
+        "SKU",
+      );
+    });
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Category" }),
+      activeCategory.id,
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Low stock" }));
+    await user.click(screen.getByRole("button", { name: /Reset/ }));
+    expect(
+      screen.getByRole("searchbox", { name: "Search inventory" }),
+    ).toHaveValue("");
+    expect(
+      screen.getByRole("searchbox", { name: "Search products" }),
+    ).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Category" })).toHaveValue("");
+    expect(
+      screen.getByRole("checkbox", { name: "Low stock" }),
+    ).not.toBeChecked();
+  });
+
+  it("retries category errors without showing an empty state", async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    installInventoryHandlers();
+    server.use(
+      http.get(`${API_URL}/categories`, ({ request }) => {
+        if (new URL(request.url).searchParams.get("status") === "active") {
+          attempts += 1;
+          if (attempts === 1) {
+            return HttpResponse.json(
+              { message: "Category service unavailable." },
+              { status: 503 },
+            );
+          }
+        }
+        return HttpResponse.json(
+          success({
+            categories: [activeCategory],
+            total: 1,
+            limit: 100,
+            offset: 0,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(<InventoryPage />, "WAREHOUSE_STAFF");
+    expect(
+      await screen.findByText(
+        "Unable to load categories: Category service unavailable.",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("No categories available."),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByRole("option", { name: "Computers" }),
+    ).toBeInTheDocument();
+    expect(attempts).toBe(2);
+  });
+
+  it("loads more category options for active and inactive ADMIN queries", async () => {
+    const categoryRequests: string[] = [];
+    installInventoryHandlers();
+    server.use(
+      http.get(`${API_URL}/categories`, ({ request }) => {
+        categoryRequests.push(request.url);
+        const status = new URL(request.url).searchParams.get("status");
+        const offset = Number(new URL(request.url).searchParams.get("offset"));
+        const category =
+          status === "inactive" ? inactiveCategory : activeCategory;
+        return HttpResponse.json(
+          success({
+            categories: [{ ...category, id: `${category.id}-${offset}` }],
+            total: 101,
+            limit: 100,
+            offset,
+          }),
+        );
+      }),
+    );
+
+    renderWithProviders(<InventoryPage />);
+    expect(
+      await screen.findByRole("option", { name: "Computers" }),
+    ).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Load more categories" }));
+    await waitFor(() => {
+      expect(
+        categoryRequests.some(
+          (url) => url.includes("status=active") && url.includes("offset=100"),
+        ),
+      ).toBe(true);
+      expect(
+        categoryRequests.some(
+          (url) =>
+            url.includes("status=inactive") && url.includes("offset=100"),
+        ),
+      ).toBe(true);
+    });
   });
 });

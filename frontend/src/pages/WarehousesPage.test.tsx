@@ -2,10 +2,17 @@ import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 
 import { server } from "../test/mocks/server";
-import { renderWithProviders } from "../test/renderWithProviders";
+import { renderWithProviders as renderWithQueryProviders } from "../test/renderWithProviders";
 import WarehousesPage from "./WarehousesPage";
+import type { ReactElement } from "react";
+import type { UserRole } from "../types/auth.types";
+
+function renderWithProviders(ui: ReactElement, role: UserRole = "ADMIN") {
+  return renderWithQueryProviders(<MemoryRouter>{ui}</MemoryRouter>, role);
+}
 
 import type {
   Warehouse,
@@ -175,6 +182,9 @@ describe("WarehousesPage", () => {
         name: "Deactivate Jakarta Central Warehouse",
       }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View Inventory" }),
+    ).toHaveAttribute("href", "/inventory?warehouseId=warehouse-001");
   });
 
   it.each(["WAREHOUSE_STAFF", "SALES_STAFF"] as const)(
@@ -203,6 +213,9 @@ describe("WarehousesPage", () => {
           name: "Deactivate Jakarta Central Warehouse",
         }),
       ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "View Inventory" }),
+      ).toHaveAttribute("href", "/inventory?warehouseId=warehouse-001");
     },
   );
 
@@ -422,6 +435,9 @@ describe("WarehousesPage", () => {
         name: "Deactivate Jakarta Central Warehouse",
       }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "View Inventory" }),
+    ).toHaveAttribute("href", "/inventory?warehouseId=warehouse-001");
 
     await user.click(
       screen.getByRole("button", {

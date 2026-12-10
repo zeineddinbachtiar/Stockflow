@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import {
   AlertCircle,
   Ban,
@@ -406,6 +407,13 @@ export default function WarehousesPage() {
                               <p className="mt-0.5 text-xs text-slate-500">
                                 {warehouse.code}
                               </p>
+
+                              <Link
+                                to={`/inventory?warehouseId=${encodeURIComponent(warehouse.id)}`}
+                                className="mt-2 inline-flex text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+                              >
+                                View Inventory
+                              </Link>
                             </div>
                           </div>
                         </td>

@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Settings2,
 } from "lucide-react";
+import { useSearchParams } from "react-router";
 
 import { useAuth } from "../context/useAuth";
 import ModalDialog from "../components/ui/ModalDialog";
@@ -22,6 +23,8 @@ import ConfirmDialog from "../components/ui/ConfirmDialog";
 import MutationFeedback from "../components/ui/MutationFeedback";
 import LoadMoreOptions from "../components/ui/LoadMoreOptions";
 import QueryStateMessage from "../components/ui/QueryStateMessage";
+import { getCategories } from "../features/categories/category.api";
+import type { Category } from "../features/categories/category.types";
 import {
   adjustStock,
   getInventory,
@@ -66,14 +69,20 @@ export default function InventoryPage() {
   const { accessToken, user } = useAuth();
   const queryClient = useQueryClient();
   const canMutate = user?.role === "ADMIN" || user?.role === "WAREHOUSE_STAFF";
+  const canViewInactiveCategories = user?.role === "ADMIN";
+  const canViewInactiveWarehouses = user?.role === "ADMIN";
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [offset, setOffset] = useState(0);
-  const [warehouseId, setWarehouseId] = useState("");
+  const warehouseId = searchParams.get("warehouseId") ?? "";
+  const [categoryId, setCategoryId] = useState("");
   const [productId, setProductId] = useState("");
   const [selectedProductFilter, setSelectedProductFilter] =
     useState<Product | null>(null);
   const [productSearchInput, setProductSearchInput] = useState("");
   const [productOptionSearch, setProductOptionSearch] = useState("");
+  const [inventorySearchInput, setInventorySearchInput] = useState("");
+  const [inventorySearch, setInventorySearch] = useState("");
   const [lowStock, setLowStock] = useState(false);
   const [selectedInventory, setSelectedInventory] =
     useState<InventoryBalance | null>(null);
@@ -93,9 +102,19 @@ export default function InventoryPage() {
     return () => window.clearTimeout(timeout);
   }, [productSearchInput]);
 
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setInventorySearch(inventorySearchInput.trim());
+    }, 350);
+
+    return () => window.clearTimeout(timeout);
+  }, [inventorySearchInput]);
+
   const inventoryParams: InventoryQueryParams = {
     warehouseId: warehouseId || undefined,
+    categoryId: categoryId || undefined,
     productId: productId || undefined,
+    search: inventorySearch || undefined,
     lowStock: lowStock ? true : undefined,
     limit: PAGE_SIZE,
     offset,
@@ -107,16 +126,29 @@ export default function InventoryPage() {
     enabled: Boolean(accessToken),
   });
 
-  const warehousesQuery = useInfiniteQuery({
-    queryKey: ["warehouses", "inventory-options"],
+  const activeWarehousesQuery = useInfiniteQuery({
+    queryKey: ["warehouses", "inventory-options", "active"],
     queryFn: ({ pageParam }) =>
-      getWarehouses(accessToken!, OPTION_PAGE_SIZE, pageParam),
+      getWarehouses(accessToken!, OPTION_PAGE_SIZE, pageParam, "active"),
     initialPageParam: 0,
     getNextPageParam: (lastPage) =>
       lastPage.offset + lastPage.limit < lastPage.total
         ? lastPage.offset + lastPage.limit
         : undefined,
     enabled: Boolean(accessToken),
+    staleTime: 60_000,
+  });
+
+  const inactiveWarehousesQuery = useInfiniteQuery({
+    queryKey: ["warehouses", "inventory-options", "inactive"],
+    queryFn: ({ pageParam }) =>
+      getWarehouses(accessToken!, OPTION_PAGE_SIZE, pageParam, "inactive"),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) =>
+      lastPage.offset + lastPage.limit < lastPage.total
+        ? lastPage.offset + lastPage.limit
+        : undefined,
+    enabled: Boolean(accessToken && canViewInactiveWarehouses),
     staleTime: 60_000,
   });
 
@@ -134,6 +166,32 @@ export default function InventoryPage() {
         ? lastPage.offset + lastPage.limit
         : undefined,
     enabled: Boolean(accessToken),
+    staleTime: 60_000,
+  });
+
+  const activeCategoriesQuery = useInfiniteQuery({
+    queryKey: ["categories", "inventory-options", "active"],
+    queryFn: ({ pageParam }) =>
+      getCategories(accessToken!, OPTION_PAGE_SIZE, pageParam, "active"),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) =>
+      lastPage.offset + lastPage.limit < lastPage.total
+        ? lastPage.offset + lastPage.limit
+        : undefined,
+    enabled: Boolean(accessToken),
+    staleTime: 60_000,
+  });
+
+  const inactiveCategoriesQuery = useInfiniteQuery({
+    queryKey: ["categories", "inventory-options", "inactive"],
+    queryFn: ({ pageParam }) =>
+      getCategories(accessToken!, OPTION_PAGE_SIZE, pageParam, "inactive"),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) =>
+      lastPage.offset + lastPage.limit < lastPage.total
+        ? lastPage.offset + lastPage.limit
+        : undefined,
+    enabled: Boolean(accessToken && user?.role === "ADMIN"),
     staleTime: 60_000,
   });
 
@@ -198,9 +256,25 @@ export default function InventoryPage() {
 
   const inventory = inventoryQuery.data?.inventory ?? [];
   const warehouses =
-    warehousesQuery.data?.pages.flatMap((page) => page.warehouses) ?? [];
+    activeWarehousesQuery.data?.pages.flatMap((page) => page.warehouses) ?? [];
+  const inactiveWarehouses =
+    inactiveWarehousesQuery.data?.pages.flatMap((page) => page.warehouses) ??
+    [];
+  const warehouseFilterOptions = [
+    ...warehouses,
+    ...(canViewInactiveWarehouses ? inactiveWarehouses : []),
+  ].filter(
+    (warehouse, index, options) =>
+      options.findIndex((option) => option.id === warehouse.id) === index,
+  );
   const products =
     productsQuery.data?.pages.flatMap((page) => page.products) ?? [];
+  const activeCategories =
+    activeCategoriesQuery.data?.pages.flatMap((page) => page.categories) ?? [];
+  const inactiveCategories =
+    inactiveCategoriesQuery.data?.pages.flatMap((page) => page.categories) ??
+    [];
+  const categories: Category[] = [...activeCategories, ...inactiveCategories];
   const total = inventoryQuery.data?.total ?? 0;
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -208,11 +282,21 @@ export default function InventoryPage() {
   const isRefreshError = inventoryQuery.isError && Boolean(inventoryQuery.data);
 
   function resetFilters() {
-    setWarehouseId("");
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("warehouseId");
+        return next;
+      },
+      { replace: true },
+    );
+    setCategoryId("");
     setProductId("");
     setSelectedProductFilter(null);
     setProductSearchInput("");
     setProductOptionSearch("");
+    setInventorySearchInput("");
+    setInventorySearch("");
     setLowStock(false);
     setOffset(0);
   }
@@ -268,51 +352,196 @@ export default function InventoryPage() {
             <label className="text-xs font-semibold text-slate-500">
               Warehouse
               <select
+                aria-label="Warehouse"
                 value={warehouseId}
                 onChange={(event) => {
-                  setWarehouseId(event.target.value);
+                  setSearchParams(
+                    (previous) => {
+                      const next = new URLSearchParams(previous);
+                      if (event.target.value) {
+                        next.set("warehouseId", event.target.value);
+                      } else {
+                        next.delete("warehouseId");
+                      }
+                      return next;
+                    },
+                    { replace: true },
+                  );
                   setOffset(0);
                 }}
                 disabled={
-                  warehousesQuery.isPending ||
-                  (warehousesQuery.isError && warehouses.length === 0)
+                  activeWarehousesQuery.isPending ||
+                  (canViewInactiveWarehouses &&
+                    inactiveWarehousesQuery.isPending) ||
+                  (activeWarehousesQuery.isError && warehouses.length === 0) ||
+                  (canViewInactiveWarehouses &&
+                    inactiveWarehousesQuery.isError &&
+                    inactiveWarehouses.length === 0)
                 }
                 className="mt-1 block min-w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-700"
               >
                 <option value="">All warehouses</option>
-                {warehouses.map((warehouse) => (
+                {warehouseFilterOptions.map((warehouse) => (
                   <option key={warehouse.id} value={warehouse.id}>
                     {warehouse.code}
+                    {!warehouse.isActive
+                      ? ` — ${warehouse.name} (Inactive)`
+                      : ""}
                   </option>
                 ))}
               </select>
               <QueryStateMessage
                 resource="warehouses"
-                isLoading={warehousesQuery.isPending}
-                isError={
-                  warehousesQuery.isError &&
-                  !warehousesQuery.isFetchNextPageError
+                isLoading={
+                  activeWarehousesQuery.isPending ||
+                  (canViewInactiveWarehouses &&
+                    inactiveWarehousesQuery.isPending)
                 }
-                isEmpty={warehouses.length === 0}
+                isError={
+                  activeWarehousesQuery.isError ||
+                  (canViewInactiveWarehouses && inactiveWarehousesQuery.isError)
+                }
+                isEmpty={warehouseFilterOptions.length === 0}
                 errorMessage={
-                  warehousesQuery.error instanceof Error
-                    ? warehousesQuery.error.message
+                  (activeWarehousesQuery.error ??
+                    inactiveWarehousesQuery.error) instanceof Error
+                    ? (
+                        activeWarehousesQuery.error ??
+                        inactiveWarehousesQuery.error
+                      )?.message
                     : undefined
                 }
-                onRetry={() => void warehousesQuery.refetch()}
+                onRetry={() => {
+                  void activeWarehousesQuery.refetch();
+                  if (canViewInactiveWarehouses) {
+                    void inactiveWarehousesQuery.refetch();
+                  }
+                }}
               />
               <LoadMoreOptions
                 resource="warehouses"
-                hasMore={Boolean(warehousesQuery.hasNextPage)}
-                isLoading={warehousesQuery.isFetchingNextPage}
+                hasMore={Boolean(
+                  activeWarehousesQuery.hasNextPage ||
+                  (canViewInactiveWarehouses &&
+                    inactiveWarehousesQuery.hasNextPage),
+                )}
+                isLoading={
+                  activeWarehousesQuery.isFetchingNextPage ||
+                  (canViewInactiveWarehouses &&
+                    inactiveWarehousesQuery.isFetchingNextPage)
+                }
                 error={
-                  warehousesQuery.isFetchNextPageError
-                    ? warehousesQuery.error instanceof Error
-                      ? warehousesQuery.error.message
+                  activeWarehousesQuery.isFetchNextPageError ||
+                  (canViewInactiveWarehouses &&
+                    inactiveWarehousesQuery.isFetchNextPageError)
+                    ? (activeWarehousesQuery.error ??
+                        inactiveWarehousesQuery.error) instanceof Error
+                      ? (
+                          activeWarehousesQuery.error ??
+                          inactiveWarehousesQuery.error
+                        )?.message
                       : "An unexpected error occurred."
                     : null
                 }
-                onLoadMore={() => void warehousesQuery.fetchNextPage()}
+                onLoadMore={() => {
+                  if (activeWarehousesQuery.hasNextPage) {
+                    void activeWarehousesQuery.fetchNextPage();
+                  }
+                  if (
+                    canViewInactiveWarehouses &&
+                    inactiveWarehousesQuery.hasNextPage
+                  ) {
+                    void inactiveWarehousesQuery.fetchNextPage();
+                  }
+                }}
+              />
+            </label>
+            <label className="text-xs font-semibold text-slate-500">
+              Category
+              <select
+                aria-label="Category"
+                value={categoryId}
+                onChange={(event) => {
+                  setCategoryId(event.target.value);
+                  setOffset(0);
+                }}
+                disabled={
+                  activeCategoriesQuery.isPending ||
+                  (canViewInactiveCategories &&
+                    inactiveCategoriesQuery.isPending) ||
+                  (activeCategoriesQuery.isError &&
+                    activeCategories.length === 0) ||
+                  (inactiveCategoriesQuery.isError &&
+                    inactiveCategories.length === 0)
+                }
+                className="mt-1 block min-w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-700"
+              >
+                <option value="">All categories</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                    {!category.isActive ? " (Inactive)" : ""}
+                  </option>
+                ))}
+              </select>
+              <QueryStateMessage
+                resource="categories"
+                isLoading={
+                  activeCategoriesQuery.isPending ||
+                  (canViewInactiveCategories &&
+                    inactiveCategoriesQuery.isPending)
+                }
+                isError={
+                  activeCategoriesQuery.isError ||
+                  (canViewInactiveCategories && inactiveCategoriesQuery.isError)
+                }
+                isEmpty={categories.length === 0}
+                errorMessage={
+                  (activeCategoriesQuery.error ??
+                    inactiveCategoriesQuery.error) instanceof Error
+                    ? (
+                        activeCategoriesQuery.error ??
+                        inactiveCategoriesQuery.error
+                      )?.message
+                    : undefined
+                }
+                onRetry={() => {
+                  void activeCategoriesQuery.refetch();
+                  if (canViewInactiveCategories) {
+                    void inactiveCategoriesQuery.refetch();
+                  }
+                }}
+              />
+              <LoadMoreOptions
+                resource="categories"
+                hasMore={Boolean(
+                  activeCategoriesQuery.hasNextPage ||
+                  inactiveCategoriesQuery.hasNextPage,
+                )}
+                isLoading={
+                  activeCategoriesQuery.isFetchingNextPage ||
+                  inactiveCategoriesQuery.isFetchingNextPage
+                }
+                error={
+                  activeCategoriesQuery.isFetchNextPageError ||
+                  inactiveCategoriesQuery.isFetchNextPageError
+                    ? (activeCategoriesQuery.error ??
+                        inactiveCategoriesQuery.error) instanceof Error
+                      ? (
+                          activeCategoriesQuery.error ??
+                          inactiveCategoriesQuery.error
+                        )?.message
+                      : "An unexpected error occurred."
+                    : null
+                }
+                onLoadMore={() => {
+                  if (activeCategoriesQuery.hasNextPage) {
+                    void activeCategoriesQuery.fetchNextPage();
+                  }
+                  if (inactiveCategoriesQuery.hasNextPage) {
+                    void inactiveCategoriesQuery.fetchNextPage();
+                  }
+                }}
               />
             </label>
             <div className="text-xs font-semibold text-slate-500">
@@ -385,6 +614,20 @@ export default function InventoryPage() {
                 onLoadMore={() => void productsQuery.fetchNextPage()}
               />
             </div>
+            <label className="text-xs font-semibold text-slate-500">
+              Search inventory
+              <input
+                type="search"
+                aria-label="Search inventory"
+                value={inventorySearchInput}
+                onChange={(event) => {
+                  setInventorySearchInput(event.target.value);
+                  setOffset(0);
+                }}
+                placeholder="Search by product name or SKU"
+                className="mt-1 block min-w-52 rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-700"
+              />
+            </label>
             <label className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700">
               <input
                 type="checkbox"
@@ -723,12 +966,13 @@ export default function InventoryPage() {
           inventory={selectedInventory ?? undefined}
           warehouses={warehouses}
           products={products}
-          warehousesLoading={warehousesQuery.isPending}
+          warehousesLoading={activeWarehousesQuery.isPending}
           productsLoading={productsQuery.isPending}
           warehousesError={
-            warehousesQuery.isError && !warehousesQuery.isFetchNextPageError
-              ? warehousesQuery.error instanceof Error
-                ? warehousesQuery.error.message
+            activeWarehousesQuery.isError &&
+            !activeWarehousesQuery.isFetchNextPageError
+              ? activeWarehousesQuery.error instanceof Error
+                ? activeWarehousesQuery.error.message
                 : "An unexpected warehouse error occurred."
               : null
           }
@@ -739,18 +983,20 @@ export default function InventoryPage() {
                 : "An unexpected product error occurred."
               : null
           }
-          onRetryWarehouses={() => void warehousesQuery.refetch()}
+          onRetryWarehouses={() => void activeWarehousesQuery.refetch()}
           onRetryProducts={() => void productsQuery.refetch()}
-          hasMoreWarehouses={Boolean(warehousesQuery.hasNextPage)}
-          loadingMoreWarehouses={warehousesQuery.isFetchingNextPage}
+          hasMoreWarehouses={Boolean(activeWarehousesQuery.hasNextPage)}
+          loadingMoreWarehouses={activeWarehousesQuery.isFetchingNextPage}
           warehousesPageError={
-            warehousesQuery.isFetchNextPageError
-              ? warehousesQuery.error instanceof Error
-                ? warehousesQuery.error.message
+            activeWarehousesQuery.isFetchNextPageError
+              ? activeWarehousesQuery.error instanceof Error
+                ? activeWarehousesQuery.error.message
                 : "An unexpected error occurred."
               : null
           }
-          onLoadMoreWarehouses={() => void warehousesQuery.fetchNextPage()}
+          onLoadMoreWarehouses={() =>
+            void activeWarehousesQuery.fetchNextPage()
+          }
           hasMoreProducts={Boolean(productsQuery.hasNextPage)}
           loadingMoreProducts={productsQuery.isFetchingNextPage}
           productsPageError={
