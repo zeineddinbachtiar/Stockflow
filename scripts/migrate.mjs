@@ -21,7 +21,12 @@ if (dotenvResult.error && dotenvResult.error.code !== "ENOENT") {
   throw dotenvResult.error;
 }
 
-const requiredVariables = ["DB_NAME", "DB_USER", "DB_PASSWORD"];
+const requiredVariables = [
+  "DB_NAME",
+  "DB_RUNTIME_ROLE",
+  "DB_MIGRATION_USER",
+  "DB_MIGRATION_PASSWORD",
+];
 const missingVariables = requiredVariables.filter(
   (name) => !process.env[name]?.trim(),
 );
@@ -36,8 +41,8 @@ const client = new Client({
   host: process.env.DB_HOST || "localhost",
   port: Number(process.env.DB_PORT || "5432"),
   database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+  user: process.env.DB_MIGRATION_USER,
+  password: process.env.DB_MIGRATION_PASSWORD,
   connectionTimeoutMillis: 5_000,
   application_name: "stockflow-db-migrate",
 });
@@ -59,6 +64,11 @@ try {
   const appliedVersions = await runMigrations(client, migrationsDirectory, {
     log: (message) => console.log(`[DB MIGRATE] ${message}`),
   });
+
+  const quoteIdentifier = (value) => `"${value.replaceAll('"', '""')}"`;
+  await client.query(
+    `REVOKE ALL PRIVILEGES ON TABLE schema_migrations FROM ${quoteIdentifier(process.env.DB_RUNTIME_ROLE)}, PUBLIC`,
+  );
 
   if (appliedVersions.length === 0) {
     console.log("[DB MIGRATE] Database is already up to date.");

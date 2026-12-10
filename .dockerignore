@@ -13,6 +13,7 @@ tests
 scripts/*
 !scripts/migrate.mjs
 !scripts/migration-runner.mjs
+!scripts/upgrade-db-roles.mjs
 
 .vscode
 .idea

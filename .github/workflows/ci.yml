@@ -44,6 +44,8 @@ jobs:
       DB_NAME: stockflow_test_db
       DB_USER: stockflow_app
       DB_PASSWORD: stockflow_ci_password
+      DB_MIGRATION_USER: stockflow_migrator
+      DB_MIGRATION_PASSWORD: stockflow_ci_migration_password
 
       JWT_SECRET: stockflow-ci-only-secret-not-used-in-any-real-environment-0123456789abcdef
 
@@ -70,19 +72,23 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Create isolated test database role
+      - name: Create restricted database roles
         run: |
           docker exec "${{ job.services.postgres.id }}" \
             psql --username=postgres --dbname=postgres \
             --set=ON_ERROR_STOP=1 \
-            --command="CREATE ROLE stockflow_app WITH LOGIN PASSWORD 'stockflow_ci_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;"
+            --command="CREATE ROLE stockflow_app WITH LOGIN NOINHERIT PASSWORD 'stockflow_ci_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; CREATE ROLE stockflow_migrator WITH LOGIN NOINHERIT PASSWORD 'stockflow_ci_migration_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;"
 
       - name: Create test database
         run: |
           docker exec "${{ job.services.postgres.id }}" \
             psql --username=postgres --dbname=postgres \
             --set=ON_ERROR_STOP=1 \
-            --command="CREATE DATABASE stockflow_test_db OWNER stockflow_app;"
+            --command="CREATE DATABASE stockflow_test_db OWNER stockflow_migrator;"
+          docker exec "${{ job.services.postgres.id }}" \
+            psql --username=postgres --dbname=stockflow_test_db \
+            --set=ON_ERROR_STOP=1 \
+            --command="ALTER SCHEMA public OWNER TO stockflow_migrator; REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA public TO stockflow_app; REVOKE CREATE ON SCHEMA public FROM stockflow_app; ALTER DEFAULT PRIVILEGES FOR ROLE stockflow_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO stockflow_app; ALTER DEFAULT PRIVILEGES FOR ROLE stockflow_migrator IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO stockflow_app;"
 
       - name: Run ESLint
         run: npm run lint

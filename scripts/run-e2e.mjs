@@ -11,6 +11,11 @@ import {
   trackChildProcess,
   WindowsJobManager,
 } from "./process-tree.mjs";
+import {
+  createApiEnvironment,
+  createPlaywrightEnvironment,
+  createSeedEnvironment,
+} from "./e2e-environment.mjs";
 
 const { Client } = pg;
 const projectRoot = path.resolve(
@@ -49,6 +54,8 @@ if (process.env.NODE_ENV === "production") {
 for (const name of [
   "DB_USER",
   "DB_PASSWORD",
+  "DB_MIGRATION_USER",
+  "DB_MIGRATION_PASSWORD",
   "JWT_SECRET",
   "SEED_ADMIN_PASSWORD",
   "SEED_WAREHOUSE_PASSWORD",
@@ -67,8 +74,7 @@ process.env.DB_HOST ||= "localhost";
 process.env.DB_PORT ||= "5432";
 process.env.PGOPTIONS = `-c search_path=${E2E_SCHEMA_NAME}`;
 
-const apiEnvironment = {
-  ...process.env,
+const apiEnvironment = createApiEnvironment(process.env, {
   NODE_ENV: "test",
   DB_NAME: E2E_DATABASE_NAME,
   E2E_SCHEMA_NAME,
@@ -76,7 +82,20 @@ const apiEnvironment = {
   PORT: E2E_API_PORT,
   CORS_ALLOWED_ORIGINS: WEB_BASE_URL,
   PGOPTIONS: process.env.PGOPTIONS,
-};
+});
+const seedEnvironment = createSeedEnvironment(process.env, {
+  NODE_ENV: "test",
+  DB_NAME: E2E_DATABASE_NAME,
+  E2E_SCHEMA_NAME,
+  STOCKFLOW_E2E_RUNNER: "1",
+  PGOPTIONS: process.env.PGOPTIONS,
+});
+const playwrightEnvironment = createPlaywrightEnvironment(process.env, {
+  NODE_ENV: "test",
+  DB_NAME: E2E_DATABASE_NAME,
+  E2E_SCHEMA_NAME,
+  STOCKFLOW_E2E_RUNNER: "1",
+});
 
 const frontendEnvironment = Object.fromEntries(
   Object.entries({
@@ -98,13 +117,20 @@ const frontendEnvironment = Object.fromEntries(
   }).filter(([, value]) => typeof value === "string"),
 );
 
-function createDatabaseClient(useE2ESchema = false) {
+function createDatabaseClient(role = "runtime", useE2ESchema = false) {
+  const credentials =
+    role === "migration"
+      ? {
+          user: process.env.DB_MIGRATION_USER,
+          password: process.env.DB_MIGRATION_PASSWORD,
+        }
+      : { user: process.env.DB_USER, password: process.env.DB_PASSWORD };
+
   return new Client({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
     database: E2E_DATABASE_NAME,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
+    ...credentials,
     connectionTimeoutMillis: 5000,
     application_name: "stockflow-e2e-runner",
     ...(useE2ESchema ? { options: process.env.PGOPTIONS } : {}),
@@ -130,7 +156,7 @@ async function assertDatabaseIdentity(client, expectedSchema) {
 }
 
 async function provisionE2ESchema(onSchemaCreated, preparedSeed) {
-  const setupClient = createDatabaseClient();
+  const setupClient = createDatabaseClient("migration");
 
   try {
     await setupClient.connect();
@@ -165,16 +191,32 @@ async function provisionE2ESchema(onSchemaCreated, preparedSeed) {
 
     const createSchema = await setupClient.query(
       "SELECT format('CREATE SCHEMA %I AUTHORIZATION %I', $1::text, $2::text) AS command",
-      [E2E_SCHEMA_NAME, process.env.DB_USER],
+      [E2E_SCHEMA_NAME, process.env.DB_MIGRATION_USER],
     );
     await setupClient.query(createSchema.rows[0].command);
     onSchemaCreated(E2E_SCHEMA_NAME);
+    await setupClient.query(
+      `REVOKE CREATE ON SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)} FROM PUBLIC;
+       GRANT USAGE ON SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)} TO ${quoteIdentifier(process.env.DB_USER)};
+       ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdentifier(process.env.DB_MIGRATION_USER)}
+         REVOKE ALL PRIVILEGES ON TABLES FROM PUBLIC, ${quoteIdentifier(process.env.DB_USER)};
+       ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdentifier(process.env.DB_MIGRATION_USER)}
+         REVOKE ALL PRIVILEGES ON SEQUENCES FROM PUBLIC, ${quoteIdentifier(process.env.DB_USER)};
+       ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdentifier(process.env.DB_MIGRATION_USER)} IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)}
+         REVOKE ALL PRIVILEGES ON TABLES FROM PUBLIC, ${quoteIdentifier(process.env.DB_USER)};
+       ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdentifier(process.env.DB_MIGRATION_USER)} IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)}
+         REVOKE ALL PRIVILEGES ON SEQUENCES FROM PUBLIC, ${quoteIdentifier(process.env.DB_USER)};
+       ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdentifier(process.env.DB_MIGRATION_USER)} IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)}
+         GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${quoteIdentifier(process.env.DB_USER)};
+       ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdentifier(process.env.DB_MIGRATION_USER)} IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)}
+         GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${quoteIdentifier(process.env.DB_USER)};`,
+    );
   } finally {
     await setupClient.end();
   }
   assertRunIsNotInterrupted();
 
-  const migrationClient = createDatabaseClient(true);
+  const migrationClient = createDatabaseClient("migration", true);
 
   try {
     await migrationClient.connect();
@@ -189,6 +231,14 @@ async function provisionE2ESchema(onSchemaCreated, preparedSeed) {
       path.join(projectRoot, "database", "migrations"),
       { log: (message) => console.log(`[E2E DB] ${message}`) },
     );
+    await migrationClient.query(
+      `REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)} FROM ${quoteIdentifier(process.env.DB_USER)}, PUBLIC;
+       REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)} FROM ${quoteIdentifier(process.env.DB_USER)}, PUBLIC;
+       REVOKE TRUNCATE, TRIGGER ON ALL TABLES IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)} FROM ${quoteIdentifier(process.env.DB_USER)};
+       GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)} TO ${quoteIdentifier(process.env.DB_USER)};
+       GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA ${quoteIdentifier(E2E_SCHEMA_NAME)} TO ${quoteIdentifier(process.env.DB_USER)};
+       REVOKE ALL PRIVILEGES ON TABLE ${quoteIdentifier(E2E_SCHEMA_NAME)}.schema_migrations FROM ${quoteIdentifier(process.env.DB_USER)}, PUBLIC`,
+    );
     assertRunIsNotInterrupted();
   } finally {
     await migrationClient.end();
@@ -200,7 +250,7 @@ async function provisionE2ESchema(onSchemaCreated, preparedSeed) {
       "Database seed",
       process.execPath,
       ["--import=tsx", "src/scripts/seed.ts"],
-      apiEnvironment,
+      seedEnvironment,
     ));
   if (preparedSeed) {
     assertRunIsNotInterrupted();
@@ -215,7 +265,7 @@ async function provisionE2ESchema(onSchemaCreated, preparedSeed) {
     );
   }
 
-  const verifyClient = createDatabaseClient(true);
+  const verifyClient = createDatabaseClient("migration", true);
   try {
     await verifyClient.connect();
     assertRunIsNotInterrupted();
@@ -260,7 +310,7 @@ async function removeE2ESchema(schemaName) {
     throw new Error("Refusing to remove an invalid E2E schema.");
   }
 
-  const client = createDatabaseClient();
+  const client = createDatabaseClient("migration");
 
   try {
     await client.connect();
@@ -392,6 +442,8 @@ async function verifyFrontendEnvironmentIsolation() {
     "STOCKFLOW_E2E_RUNNER",
     "CORS_ALLOWED_ORIGINS",
     "TRUST_PROXY_HOPS",
+    "DB_MIGRATION_USER",
+    "DB_MIGRATION_PASSWORD",
   ];
 
   const requiredVariables = {
@@ -443,6 +495,10 @@ async function verifyFrontendEnvironmentIsolation() {
   }
 
   console.log("[E2E] Frontend environment isolation verified.");
+}
+
+function quoteIdentifier(value) {
+  return `"${value.replaceAll('"', '""')}"`;
 }
 
 function stopAllChildProcesses() {
@@ -507,7 +563,7 @@ async function runE2ETests() {
           "Database seed",
           process.execPath,
           ["--import=tsx", "src/scripts/seed.ts"],
-          apiEnvironment,
+          seedEnvironment,
         ),
         api: await windowsJobManager.prepareProcess(
           "API",
@@ -533,7 +589,7 @@ async function runE2ETests() {
           "Playwright",
           process.execPath,
           [playwrightCli, "test", "--workers=1", ...process.argv.slice(2)],
-          apiEnvironment,
+          playwrightEnvironment,
         ),
       };
     }
@@ -585,7 +641,7 @@ async function runE2ETests() {
       "Playwright",
       process.execPath,
       [playwrightCli, "test", "--workers=1", ...process.argv.slice(2)],
-      apiEnvironment,
+      playwrightEnvironment,
       windowsProcesses?.playwright,
     );
 

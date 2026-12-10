@@ -2,10 +2,13 @@ import bcrypt from "bcryptjs";
 import type { PoolClient } from "pg";
 import { env } from "../config/env";
 import { pool } from "../config/database";
+import { assertSeedAllowed } from "../utils/seed-safety";
 
-if (env.NODE_ENV === "production") {
-  throw new Error("Database seeding is disabled in production.");
-}
+assertSeedAllowed({
+  NODE_ENV: env.NODE_ENV,
+  DB_NAME: env.DB_NAME,
+  ALLOW_DEMO_SEED: env.ALLOW_DEMO_SEED,
+});
 
 type DemoUser = {
   fullName: string;

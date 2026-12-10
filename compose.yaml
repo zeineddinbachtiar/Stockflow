@@ -13,6 +13,8 @@ services:
       POSTGRES_APP_USER: ${DB_USER:?Set DB_USER in .env}
       POSTGRES_APP_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_APP_DB: ${DB_NAME:?Set DB_NAME in .env}
+      POSTGRES_MIGRATION_USER: ${DB_MIGRATION_USER:?Set DB_MIGRATION_USER in .env}
+      POSTGRES_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD in .env}
 
     volumes:
       - stockflow_postgres_data:/var/lib/postgresql
@@ -83,7 +85,8 @@ services:
     restart: "no"
 
     environment:
-      NODE_ENV: development
+      NODE_ENV: production
+      ALLOW_DEMO_SEED: "false"
 
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -118,8 +121,36 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_RUNTIME_ROLE: ${DB_USER:?Set DB_USER in .env}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:?Set DB_MIGRATION_USER in .env}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD in .env}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  upgrade-db-roles:
+    profiles:
+      - tools
+
+    image: stockflow-api:local
+    build:
+      context: .
+      target: runtime
+
+    command: ["node", "scripts/upgrade-db-roles.mjs"]
+    restart: "no"
+
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
       DB_USER: ${DB_USER:?Set DB_USER in .env}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_MIGRATION_USER: ${DB_MIGRATION_USER:?Set DB_MIGRATION_USER in .env}
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?Set DB_MIGRATION_PASSWORD in .env}
+      POSTGRES_ADMIN_USER: postgres
+      POSTGRES_ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
 
     depends_on:
       postgres:

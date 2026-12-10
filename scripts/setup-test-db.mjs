@@ -14,6 +14,7 @@ const projectRoot = path.resolve(
 );
 
 const TEST_DATABASE_NAME = "stockflow_test_db";
+const quoteIdentifier = (value) => `"${value.replaceAll('"', '""')}"`;
 
 const REQUIRED_TABLES = [
   "schema_migrations",
@@ -47,6 +48,8 @@ async function prepareTestDatabase() {
   const requiredVariables = [
     "DB_USER",
     "DB_PASSWORD",
+    "DB_MIGRATION_USER",
+    "DB_MIGRATION_PASSWORD",
     "JWT_SECRET",
     "SEED_ADMIN_PASSWORD",
     "SEED_WAREHOUSE_PASSWORD",
@@ -90,8 +93,8 @@ async function prepareTestDatabase() {
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
     database: TEST_DATABASE_NAME,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
+    user: process.env.DB_MIGRATION_USER,
+    password: process.env.DB_MIGRATION_PASSWORD,
     connectionTimeoutMillis: 5000,
     application_name: "stockflow-test-db-setup",
   });
@@ -119,6 +122,10 @@ async function prepareTestDatabase() {
     const appliedVersions = await runMigrations(client, migrationsDirectory, {
       log: (message) => console.log(`[TEST DB] ${message}`),
     });
+
+    await client.query(
+      `REVOKE ALL PRIVILEGES ON TABLE schema_migrations FROM ${quoteIdentifier(process.env.DB_USER)}, PUBLIC`,
+    );
 
     if (appliedVersions.length === 0) {
       console.log("[TEST DB] Schema is already up to date.");
@@ -172,13 +179,18 @@ async function prepareTestDatabase() {
   // Seed only after migration verification succeeds.
   console.log("\n[TEST DB] Preparing test fixtures...");
 
+  const { DB_MIGRATION_USER, DB_MIGRATION_PASSWORD, ...seedEnvironment } =
+    process.env;
+  void DB_MIGRATION_USER;
+  void DB_MIGRATION_PASSWORD;
+
   const seedResult = spawnSync(
     process.execPath,
     ["--import=tsx", "src/scripts/seed.ts"],
     {
       cwd: projectRoot,
       env: {
-        ...process.env,
+        ...seedEnvironment,
         NODE_ENV: "test",
         DB_NAME: TEST_DATABASE_NAME,
       },

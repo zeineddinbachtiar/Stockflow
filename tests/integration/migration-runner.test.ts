@@ -4,8 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { Pool } from "pg";
 
-import { pool } from "../../src/config/database";
 import {
   discoverMigrations,
   runMigrations,
@@ -13,19 +13,44 @@ import {
 
 const migrationsDirectory = path.resolve("database", "migrations");
 const createdSchemas: string[] = [];
+const requiredConnectionSettings = [
+  "DB_HOST",
+  "DB_PORT",
+  "DB_NAME",
+  "DB_MIGRATION_USER",
+  "DB_MIGRATION_PASSWORD",
+] as const;
+
+for (const setting of requiredConnectionSettings) {
+  assert.ok(
+    process.env[setting]?.trim(),
+    `Missing required migration test connection setting: ${setting}`,
+  );
+}
+
+assert.equal(
+  process.env.DB_NAME,
+  "stockflow_test_db",
+  "Migration runner integration tests must use the dedicated test database.",
+);
+
+const migrationPool = new Pool({
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT),
+  database: process.env.DB_NAME,
+  user: process.env.DB_MIGRATION_USER,
+  password: process.env.DB_MIGRATION_PASSWORD,
+  max: 4,
+  connectionTimeoutMillis: 5_000,
+  application_name: "stockflow-migration-runner-integration",
+});
 
 async function openIsolatedSchema() {
-  assert.equal(
-    process.env.DB_NAME,
-    "stockflow_test_db",
-    "Migration runner integration tests must use the dedicated test database.",
-  );
-
   const schemaName = `sf_migration_${randomUUID().replaceAll("-", "")}`;
-  await pool.query(`CREATE SCHEMA ${schemaName}`);
+  await migrationPool.query(`CREATE SCHEMA ${schemaName}`);
   createdSchemas.push(schemaName);
 
-  const client = await pool.connect();
+  const client = await migrationPool.connect();
   try {
     await client.query(`SET search_path TO ${schemaName}`);
   } catch (error) {
@@ -37,8 +62,12 @@ async function openIsolatedSchema() {
 }
 
 after(async () => {
-  for (const schemaName of createdSchemas) {
-    await pool.query(`DROP SCHEMA ${schemaName} CASCADE`);
+  try {
+    for (const schemaName of createdSchemas) {
+      await migrationPool.query(`DROP SCHEMA ${schemaName} CASCADE`);
+    }
+  } finally {
+    await migrationPool.end();
   }
 });
 
@@ -180,7 +209,7 @@ test("rolls back schema and migration history when a migration fails", async () 
 
 test("serializes concurrent migration runners with an advisory lock", async () => {
   const { client: firstClient, schemaName } = await openIsolatedSchema();
-  const secondClient = await pool.connect();
+  const secondClient = await migrationPool.connect();
 
   try {
     await secondClient.query(`SET search_path TO ${schemaName}`);

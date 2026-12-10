@@ -7,6 +7,11 @@ const envSchema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
 
+  ALLOW_DEMO_SEED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+
   PORT: z.coerce.number().int().positive().default(3000),
 
   CORS_ALLOWED_ORIGINS: z
