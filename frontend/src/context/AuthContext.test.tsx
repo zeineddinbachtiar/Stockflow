@@ -598,6 +598,98 @@ describe("AuthContext", () => {
     expect(persistedSession.expiresAt).toBeGreaterThan(Date.now());
   });
 
+  it("shares background and authenticated-request refreshes for the same access token", async () => {
+    const expiringSession: AuthSession = {
+      ...storedSession,
+      expiresAt: Date.now() + 120_000,
+    };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(expiringSession));
+
+    let releaseRefresh: (() => void) | undefined;
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    });
+    let refreshAttempts = 0;
+    let protectedRequests = 0;
+    const authorizationHeaders: string[] = [];
+
+    server.use(
+      http.post(`${API_URL}/auth/refresh`, async () => {
+        refreshAttempts += 1;
+        await refreshGate;
+        return HttpResponse.json({
+          status: "success",
+          data: {
+            ...authResult,
+            accessToken: "shared-refresh-access",
+            refreshToken: "shared-refresh-token",
+          },
+        });
+      }),
+      http.get(`${API_URL}/products`, ({ request }) => {
+        protectedRequests += 1;
+        const authorization = request.headers.get("authorization") ?? "";
+        authorizationHeaders.push(authorization);
+        if (authorization === `Bearer ${expiringSession.accessToken}`) {
+          return HttpResponse.json(
+            { status: "error", code: "INVALID_ACCESS_TOKEN" },
+            { status: 401 },
+          );
+        }
+        return HttpResponse.json({ status: "success", data: [] });
+      }),
+    );
+
+    const timerCallbacks: Array<() => void | Promise<void>> = [];
+    const originalSetTimeout = globalThis.setTimeout;
+
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(
+      (handler, timeout, ...args) => {
+        if (
+          typeof handler === "function" &&
+          typeof timeout === "number" &&
+          timeout >= 59_000 &&
+          timeout <= 61_000
+        ) {
+          timerCallbacks.push(() => handler(...args));
+          return 0 as unknown as ReturnType<typeof setTimeout>;
+        }
+
+        return originalSetTimeout(handler, timeout, ...args);
+      },
+    );
+
+    const userEventInstance = userEvent.setup();
+    renderAuthProvider();
+
+    expect(timerCallbacks).toHaveLength(1);
+    const backgroundRefresh = timerCallbacks[0]!();
+    const protectedRequest = userEventInstance.click(
+      screen.getByRole("button", { name: "Protected request" }),
+    );
+
+    await waitFor(() => {
+      expect(protectedRequests).toBe(1);
+      expect(refreshAttempts).toBe(1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(refreshAttempts).toBe(1);
+
+    releaseRefresh?.();
+    await Promise.all([backgroundRefresh, protectedRequest]);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("access-token")).toHaveTextContent(
+        "shared-refresh-access",
+      );
+    });
+    expect(refreshAttempts).toBe(1);
+    expect(authorizationHeaders).toEqual([
+      `Bearer ${expiringSession.accessToken}`,
+      "Bearer shared-refresh-access",
+    ]);
+  });
+
   it("ends the session when the refresh token is rejected", async () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(storedSession));
 
@@ -636,20 +728,34 @@ describe("AuthContext", () => {
     expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
   });
 
-  it("keeps the session when refresh fails because of a network error", async () => {
+  it("clears a rejected refresh operation after a network error so it can retry", async () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(storedSession));
 
+    let refreshAttempts = 0;
     server.use(
-      http.get(`${API_URL}/products`, () =>
-        HttpResponse.json(
-          {
-            status: "error",
-            code: "INVALID_ACCESS_TOKEN",
-          },
-          { status: 401 },
-        ),
+      http.get(`${API_URL}/products`, ({ request }) =>
+        request.headers.get("authorization") ===
+        `Bearer ${storedSession.accessToken}`
+          ? HttpResponse.json(
+              { status: "error", code: "INVALID_ACCESS_TOKEN" },
+              { status: 401 },
+            )
+          : HttpResponse.json({ status: "success", data: [] }),
       ),
-      http.post(`${API_URL}/auth/refresh`, () => HttpResponse.error()),
+      http.post(`${API_URL}/auth/refresh`, () => {
+        refreshAttempts += 1;
+        if (refreshAttempts === 1) {
+          return HttpResponse.error();
+        }
+        return HttpResponse.json({
+          status: "success",
+          data: {
+            ...authResult,
+            accessToken: "retried-after-network-access",
+            refreshToken: "retried-after-network-refresh",
+          },
+        });
+      }),
     );
 
     const userEventInstance = userEvent.setup();
@@ -665,6 +771,18 @@ describe("AuthContext", () => {
 
     expect(screen.getByTestId("authenticated")).toHaveTextContent("true");
     expect(sessionStorage.getItem(SESSION_KEY)).not.toBeNull();
+
+    await userEventInstance.click(
+      screen.getByRole("button", { name: "Protected request" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("access-token")).toHaveTextContent(
+        "retried-after-network-access",
+      );
+    });
+    expect(refreshAttempts).toBe(2);
+    expect(screen.getByTestId("authenticated")).toHaveTextContent("true");
   });
 
   it("preserves the session and refresh 5xx error for an authenticated request", async () => {

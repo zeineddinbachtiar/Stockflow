@@ -126,6 +126,20 @@ test("refresh issues new tokens and rejects reuse of the old refresh token", asy
 
   assert.equal(replayResponse.status, 401);
   assert.equal(replayResponse.body.code, "INVALID_REFRESH_TOKEN");
+
+  const latestAccessResponse = await request(app)
+    .get("/api/v1/categories")
+    .set("Authorization", `Bearer ${refreshedSession.accessToken}`);
+
+  assert.equal(latestAccessResponse.status, 401);
+  assert.equal(latestAccessResponse.body.code, "INVALID_ACCESS_TOKEN");
+
+  const latestRefreshResponse = await request(app)
+    .post("/api/v1/auth/refresh")
+    .send({ refreshToken: refreshedSession.refreshToken });
+
+  assert.equal(latestRefreshResponse.status, 401);
+  assert.equal(latestRefreshResponse.body.code, "INVALID_REFRESH_TOKEN");
 });
 
 test("only one concurrent request can rotate the same refresh token", async () => {
@@ -151,8 +165,66 @@ test("only one concurrent request can rotate the same refresh token", async () =
   assert.equal(successfulResponses.length, 1);
   assert.equal(rejectedResponses.length, 1);
 
-  expectRefreshSuccess(successfulResponses[0]);
+  const latestSession = expectRefreshSuccess(successfulResponses[0]);
   assert.equal(rejectedResponses[0].body.code, "INVALID_REFRESH_TOKEN");
+
+  const latestAccessResponse = await request(app)
+    .get("/api/v1/categories")
+    .set("Authorization", `Bearer ${latestSession.accessToken}`);
+  assert.equal(latestAccessResponse.status, 401);
+  assert.equal(latestAccessResponse.body.code, "INVALID_ACCESS_TOKEN");
+
+  const latestRefreshResponse = await request(app)
+    .post("/api/v1/auth/refresh")
+    .send({ refreshToken: latestSession.refreshToken });
+  assert.equal(latestRefreshResponse.status, 401);
+  assert.equal(latestRefreshResponse.body.code, "INVALID_REFRESH_TOKEN");
+});
+
+test("unknown refresh tokens do not revoke another active session", async () => {
+  const session = await loginSeededAdmin();
+
+  const invalidRefreshResponse = await request(app)
+    .post("/api/v1/auth/refresh")
+    .send({ refreshToken: "a".repeat(86) });
+
+  assert.equal(invalidRefreshResponse.status, 401);
+  assert.equal(invalidRefreshResponse.body.code, "INVALID_REFRESH_TOKEN");
+
+  const protectedResponse = await request(app)
+    .get("/api/v1/categories")
+    .set("Authorization", `Bearer ${session.accessToken}`);
+
+  assert.equal(protectedResponse.status, 200);
+});
+
+test("refresh rejects an absolute-expired session with the generic error", async () => {
+  const session = await loginSeededAdmin();
+  await pool.query(
+    `UPDATE auth_sessions
+     SET absolute_expires_at = NOW() - INTERVAL '1 day'
+     WHERE refresh_token_hash = $1`,
+    [hashRefreshToken(session.refreshToken)],
+  );
+
+  const protectedResponse = await request(app)
+    .get("/api/v1/categories")
+    .set("Authorization", `Bearer ${session.accessToken}`);
+
+  assert.equal(protectedResponse.status, 401);
+  assert.equal(protectedResponse.body.code, "INVALID_ACCESS_TOKEN");
+
+  const response = await request(app)
+    .post("/api/v1/auth/refresh")
+    .send({ refreshToken: session.refreshToken });
+
+  assert.equal(response.status, 401);
+  assert.equal(response.body.code, "INVALID_REFRESH_TOKEN");
+  assert.equal(
+    response.body.message,
+    "Refresh token is invalid, expired, or revoked.",
+  );
+  assert.equal(response.body.data, undefined);
 });
 
 test("logout revokes the session and invalidates existing access tokens", async () => {

@@ -281,6 +281,7 @@ async function provisionE2ESchema(onSchemaCreated, preparedSeed) {
           "schema_migrations",
           "users",
           "auth_sessions",
+          "auth_session_refresh_token_history",
           "categories",
           "products",
           "warehouses",
@@ -292,7 +293,7 @@ async function provisionE2ESchema(onSchemaCreated, preparedSeed) {
         ],
       ],
     );
-    if (requiredTables.rows[0]?.table_count !== 11) {
+    if (requiredTables.rows[0]?.table_count !== 12) {
       throw new Error("E2E migration schema verification failed.");
     }
     assertRunIsNotInterrupted();

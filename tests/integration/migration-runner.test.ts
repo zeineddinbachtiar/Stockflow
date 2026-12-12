@@ -78,7 +78,7 @@ test("migrates a fresh schema in version order and is idempotent", async () => {
     const firstRun = await runMigrations(client, migrationsDirectory);
     const secondRun = await runMigrations(client, migrationsDirectory);
 
-    assert.deepEqual(firstRun, ["001", "002"]);
+    assert.deepEqual(firstRun, ["001", "002", "003", "004", "005"]);
     assert.deepEqual(secondRun, []);
 
     const history = await client.query(
@@ -86,19 +86,62 @@ test("migrates a fresh schema in version order and is idempotent", async () => {
     );
     assert.deepEqual(
       history.rows.map((row) => row.version),
-      ["001", "002"],
+      ["001", "002", "003", "004", "005"],
     );
 
     const authSessionsTable = await client.query(
       "SELECT to_regclass('auth_sessions') IS NOT NULL AS exists",
     );
     assert.equal(authSessionsTable.rows[0]?.exists, true);
+
+    const refreshHistoryTable = await client.query(
+      "SELECT to_regclass('auth_session_refresh_token_history') IS NOT NULL AS exists",
+    );
+    assert.equal(refreshHistoryTable.rows[0]?.exists, true);
+
+    const absoluteExpirationColumn = await client.query(
+      `SELECT is_nullable
+       FROM information_schema.columns
+       WHERE table_schema = current_schema()
+         AND table_name = 'auth_sessions'
+         AND column_name = 'absolute_expires_at'`,
+    );
+    assert.equal(absoluteExpirationColumn.rows[0]?.is_nullable, "NO");
+
+    const cleanupIndexes = await client.query<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      `SELECT indexname, indexdef
+       FROM pg_indexes
+       WHERE schemaname = current_schema()
+         AND indexname IN (
+           'idx_auth_sessions_effective_expires_at',
+           'idx_auth_sessions_revoked_at'
+         )
+       ORDER BY indexname`,
+    );
+    assert.deepEqual(
+      cleanupIndexes.rows.map((row) => row.indexname),
+      [
+        "idx_auth_sessions_effective_expires_at",
+        "idx_auth_sessions_revoked_at",
+      ],
+    );
+    assert.match(
+      cleanupIndexes.rows[0]?.indexdef.toLowerCase() ?? "",
+      /least\(expires_at, absolute_expires_at\)/,
+    );
+    assert.match(
+      cleanupIndexes.rows[1]?.indexdef.toLowerCase() ?? "",
+      /where \(revoked_at is not null\)/,
+    );
   } finally {
     client.release(true);
   }
 });
 
-test("upgrades version 001 to 002 and preserves existing data", async () => {
+test("upgrades version 001 through 005 and preserves existing data", async () => {
   const { client } = await openIsolatedSchema();
 
   try {
@@ -116,7 +159,7 @@ test("upgrades version 001 to 002 and preserves existing data", async () => {
     );
 
     const appliedVersions = await runMigrations(client, migrationsDirectory);
-    assert.deepEqual(appliedVersions, ["002"]);
+    assert.deepEqual(appliedVersions, ["002", "003", "004", "005"]);
 
     const category = await client.query(
       `SELECT description
@@ -130,14 +173,167 @@ test("upgrades version 001 to 002 and preserves existing data", async () => {
     );
     assert.deepEqual(
       history.rows.map((row) => row.version),
-      ["001", "002"],
+      ["001", "002", "003", "004", "005"],
     );
   } finally {
     client.release(true);
   }
 });
 
-test("leaves a database already at version 002 unchanged", async () => {
+test("backfills and caps existing session expiration data", async () => {
+  const { client } = await openIsolatedSchema();
+
+  try {
+    const migrations = await discoverMigrations(migrationsDirectory);
+
+    for (const migration of migrations.slice(0, 3)) {
+      await client.query("BEGIN");
+      await client.query(migration.sql);
+      await client.query("COMMIT");
+    }
+
+    const userResult = await client.query<{ id: string }>(
+      `INSERT INTO users (full_name, email, password_hash, role)
+       VALUES ('Migration Fixture', 'migration-fixture@stockflow.local', 'hash', 'ADMIN')
+       RETURNING id`,
+    );
+    const userId = userResult.rows[0]?.id;
+    assert.ok(userId);
+
+    const cappedSession = {
+      id: randomUUID(),
+      refreshTokenHash: "a".repeat(64),
+      createdAt: "2024-01-01T00:00:00.000Z",
+      lastRefreshedAt: "2024-01-05T00:00:00.000Z",
+      expiresAt: "2024-05-01T00:00:00.000Z",
+      revokedAt: "2024-01-10T00:00:00.000Z",
+      expectsCap: true,
+    };
+    const earlierExpirySession = {
+      id: randomUUID(),
+      refreshTokenHash: "c".repeat(64),
+      createdAt: "2024-02-01T00:00:00.000Z",
+      lastRefreshedAt: "2024-02-04T00:00:00.000Z",
+      expiresAt: "2024-02-20T00:00:00.000Z",
+      revokedAt: null,
+      expectsCap: false,
+    };
+    const sessionFixtures = [cappedSession, earlierExpirySession];
+
+    for (const fixture of sessionFixtures) {
+      await client.query(
+        `INSERT INTO auth_sessions (
+           id,
+           user_id,
+           refresh_token_hash,
+           created_at,
+           last_refreshed_at,
+           expires_at,
+           revoked_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          fixture.id,
+          userId,
+          fixture.refreshTokenHash,
+          fixture.createdAt,
+          fixture.lastRefreshedAt,
+          fixture.expiresAt,
+          fixture.revokedAt,
+        ],
+      );
+    }
+
+    await client.query(
+      `INSERT INTO auth_session_refresh_token_history (
+         session_id, refresh_token_hash, consumed_at
+       )
+       VALUES ($1, $2, $3)`,
+      [cappedSession.id, "b".repeat(64), cappedSession.createdAt],
+    );
+
+    assert.deepEqual(await runMigrations(client, migrationsDirectory), [
+      "004",
+      "005",
+    ]);
+
+    const sessions = await client.query<{
+      id: string;
+      user_id: string;
+      refresh_token_hash: string;
+      created_at: Date;
+      last_refreshed_at: Date;
+      expires_at: Date;
+      revoked_at: Date | null;
+      absolute_expires_at: Date;
+      expected_absolute_expires_at: Date;
+    }>(
+      `SELECT
+         id,
+         user_id,
+         refresh_token_hash,
+         created_at,
+         last_refreshed_at,
+         expires_at,
+         revoked_at,
+         absolute_expires_at,
+         created_at + INTERVAL '90 days' AS expected_absolute_expires_at
+       FROM auth_sessions
+       WHERE id = ANY($1::uuid[])`,
+      [sessionFixtures.map((fixture) => fixture.id)],
+    );
+    const sessionsById = new Map(
+      sessions.rows.map((session) => [session.id, session]),
+    );
+
+    for (const fixture of sessionFixtures) {
+      const session = sessionsById.get(fixture.id);
+      assert.ok(session, `Migrated session ${fixture.id} was not found.`);
+      assert.equal(session.user_id, userId);
+      assert.equal(session.refresh_token_hash.trim(), fixture.refreshTokenHash);
+      assert.equal(session.created_at.getTime(), Date.parse(fixture.createdAt));
+      assert.equal(
+        session.last_refreshed_at.getTime(),
+        Date.parse(fixture.lastRefreshedAt),
+      );
+      assert.equal(
+        session.revoked_at?.getTime() ?? null,
+        fixture.revokedAt ? Date.parse(fixture.revokedAt) : null,
+      );
+      assert.equal(
+        session.absolute_expires_at.getTime(),
+        session.expected_absolute_expires_at.getTime(),
+      );
+
+      if (fixture.expectsCap) {
+        assert.equal(
+          session.expires_at.getTime(),
+          session.absolute_expires_at.getTime(),
+        );
+      } else {
+        assert.equal(
+          session.expires_at.getTime(),
+          Date.parse(fixture.expiresAt),
+        );
+      }
+    }
+
+    const history = await client.query<{ refresh_token_hash: string }>(
+      `SELECT refresh_token_hash
+       FROM auth_session_refresh_token_history
+       WHERE session_id = $1`,
+      [cappedSession.id],
+    );
+    assert.deepEqual(
+      history.rows.map((row) => row.refresh_token_hash.trim()),
+      ["b".repeat(64)],
+    );
+  } finally {
+    client.release(true);
+  }
+});
+
+test("leaves a database already at version 005 unchanged", async () => {
   const { client } = await openIsolatedSchema();
 
   try {
@@ -213,13 +409,19 @@ test("serializes concurrent migration runners with an advisory lock", async () =
 
   try {
     await secondClient.query(`SET search_path TO ${schemaName}`);
+    const expectedVersions = (
+      await discoverMigrations(migrationsDirectory)
+    ).map((migration) => migration.version);
 
     const [firstResult, secondResult] = await Promise.all([
       runMigrations(firstClient, migrationsDirectory),
       runMigrations(secondClient, migrationsDirectory),
     ]);
 
-    assert.equal(firstResult.length + secondResult.length, 2);
+    assert.deepEqual(
+      [...firstResult, ...secondResult].sort(),
+      expectedVersions,
+    );
     assert.ok(
       firstResult.length === 0 || secondResult.length === 0,
       `Expected one runner to wait and see the completed migration history. First=${firstResult} Second=${secondResult}`,
@@ -230,7 +432,7 @@ test("serializes concurrent migration runners with an advisory lock", async () =
     );
     assert.deepEqual(
       history.rows.map((row) => row.version),
-      ["001", "002"],
+      ["001", "002", "003", "004", "005"],
     );
   } finally {
     firstClient.release(true);

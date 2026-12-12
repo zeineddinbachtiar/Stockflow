@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/scripts/seed.ts",
     "db:migrate": "node scripts/migrate.mjs",
+    "auth-sessions:cleanup": "node dist/scripts/cleanup-auth-sessions.js",
     "test:typecheck": "tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

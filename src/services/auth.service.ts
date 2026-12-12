@@ -205,12 +205,12 @@ export async function refreshUserSession(
   const nextRefreshToken = generateRefreshToken();
   const nextRefreshTokenHash = hashRefreshToken(nextRefreshToken);
 
-  const session = await rotateAuthSession(
+  const rotationResult = await rotateAuthSession(
     hashRefreshToken(refreshToken),
     nextRefreshTokenHash,
   );
 
-  if (!session) {
+  if (rotationResult.status !== "rotated") {
     throw new AppError(
       401,
       "INVALID_REFRESH_TOKEN",
@@ -218,6 +218,7 @@ export async function refreshUserSession(
     );
   }
 
+  const session = rotationResult.session;
   const user = await findUserById(session.user_id);
 
   if (!user || !user.is_active) {

@@ -20,6 +20,7 @@ const REQUIRED_TABLES = [
   "schema_migrations",
   "users",
   "auth_sessions",
+  "auth_session_refresh_token_history",
   "categories",
   "products",
   "warehouses",

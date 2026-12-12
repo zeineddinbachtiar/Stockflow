@@ -111,6 +111,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef<AuthSession | null>(session ?? storedSession);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recoveryPromiseRef = useRef<Promise<void> | null>(null);
+  const refreshPromiseRef = useRef<{
+    rejectedAccessToken: string;
+    promise: Promise<string>;
+  } | null>(null);
   const [isInitializing, setIsInitializing] = useState(
     Boolean(storedSession && !hasValidAccessToken(storedSession)),
   );
@@ -135,61 +139,89 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [updateSession]);
 
   const refreshAccessToken = useCallback(
-    async (rejectedAccessToken: string): Promise<string> => {
+    (rejectedAccessToken: string): Promise<string> => {
       const currentSession = sessionRef.current;
 
       if (!currentSession) {
-        throw new ApiError(
-          "Authentication session is unavailable.",
-          401,
-          "INVALID_REFRESH_TOKEN",
+        return Promise.reject(
+          new ApiError(
+            "Authentication session is unavailable.",
+            401,
+            "INVALID_REFRESH_TOKEN",
+          ),
         );
       }
 
       if (currentSession.accessToken !== rejectedAccessToken) {
-        return currentSession.accessToken;
+        return Promise.resolve(currentSession.accessToken);
       }
 
-      const response = await apiRequest<ApiEnvelope<AuthResult>>(
-        "/auth/refresh",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            refreshToken: currentSession.refreshToken,
-          }),
-        },
-      );
+      const inFlightRefresh = refreshPromiseRef.current;
 
-      const result = response.data;
-
-      if (!isValidAuthResult(result)) {
-        throw new Error("The API returned an invalid refresh response.");
+      if (inFlightRefresh?.rejectedAccessToken === rejectedAccessToken) {
+        return inFlightRefresh.promise;
       }
 
-      const latestSession = sessionRef.current;
+      const refreshPromise = Promise.resolve().then(async () => {
+        const response = await apiRequest<ApiEnvelope<AuthResult>>(
+          "/auth/refresh",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              refreshToken: currentSession.refreshToken,
+            }),
+          },
+        );
 
-      if (!latestSession || latestSession.accessToken !== rejectedAccessToken) {
-        if (latestSession) {
-          return latestSession.accessToken;
+        const result = response.data;
+
+        if (!isValidAuthResult(result)) {
+          throw new Error("The API returned an invalid refresh response.");
         }
 
-        throw new ApiError(
-          "Authentication session is unavailable.",
-          401,
-          "INVALID_REFRESH_TOKEN",
-        );
-      }
+        const latestSession = sessionRef.current;
 
-      const nextSession: AuthSession = {
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
-        expiresAt: Date.now() + result.expiresIn * 1000,
-        user: result.user,
+        if (
+          !latestSession ||
+          latestSession.accessToken !== rejectedAccessToken
+        ) {
+          if (latestSession) {
+            return latestSession.accessToken;
+          }
+
+          throw new ApiError(
+            "Authentication session is unavailable.",
+            401,
+            "INVALID_REFRESH_TOKEN",
+          );
+        }
+
+        const nextSession: AuthSession = {
+          accessToken: result.accessToken,
+          refreshToken: result.refreshToken,
+          expiresAt: Date.now() + result.expiresIn * 1000,
+          user: result.user,
+        };
+
+        updateSession(nextSession);
+
+        return nextSession.accessToken;
+      });
+
+      refreshPromiseRef.current = {
+        rejectedAccessToken,
+        promise: refreshPromise,
       };
 
-      updateSession(nextSession);
+      const clearRefreshPromise = () => {
+        if (refreshPromiseRef.current?.promise === refreshPromise) {
+          refreshPromiseRef.current = null;
+        }
+      };
 
-      return nextSession.accessToken;
+      void refreshPromise.then(clearRefreshPromise, clearRefreshPromise);
+
+      return refreshPromise;
     },
     [updateSession],
   );
