@@ -324,8 +324,6 @@ test("inventory pagination returns the requested page size", async () => {
   assert.equal(items.length, 1);
 });
 
-
-
 test("inventory supports category and trimmed name/SKU search filters", async () => {
   if (inventory === null) {
     throw new Error("Inventory fixture is missing.");
@@ -346,8 +344,7 @@ test("inventory supports category and trimmed name/SKU search filters", async ()
   expectStatus(nameSearch, 200);
 
   const nameItems = nameSearch.body.data?.inventory as
-    | InventoryRecord[]
-    | undefined;
+    InventoryRecord[] | undefined;
 
   assert.equal(nameSearch.body.data?.total, 2);
   assert.equal(nameItems?.length, 2);
@@ -356,9 +353,7 @@ test("inventory supports category and trimmed name/SKU search filters", async ()
     ["WH-JKT", "WH-SBY"],
   );
   assert.ok(
-    nameItems?.every(
-      (item) => item.productId === selectedInventory.productId,
-    ),
+    nameItems?.every((item) => item.productId === selectedInventory.productId),
   );
   assert.equal(nameItems?.[0]?.id, selectedInventory.id);
 
@@ -370,8 +365,7 @@ test("inventory supports category and trimmed name/SKU search filters", async ()
   expectStatus(skuSearch, 200);
 
   const skuItems = skuSearch.body.data?.inventory as
-    | InventoryRecord[]
-    | undefined;
+    InventoryRecord[] | undefined;
 
   assert.equal(skuSearch.body.data?.total, 2);
   assert.equal(skuItems?.length, 2);
@@ -380,14 +374,10 @@ test("inventory supports category and trimmed name/SKU search filters", async ()
     ["WH-JKT", "WH-SBY"],
   );
   assert.ok(
-    skuItems?.every(
-      (item) => item.productId === selectedInventory.productId,
-    ),
+    skuItems?.every((item) => item.productId === selectedInventory.productId),
   );
   assert.equal(skuItems?.[0]?.id, selectedInventory.id);
 });
-
-
 
 test("inventory search escapes LIKE wildcard characters", async () => {
   const response = await request(app)
