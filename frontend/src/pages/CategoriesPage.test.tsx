@@ -511,7 +511,7 @@ describe("CategoriesPage", () => {
       expect(screen.queryByText("Category 11")).not.toBeInTheDocument();
     });
 
-    expect(screen.getByText("Category 1")).toBeInTheDocument();
+    expect(await screen.findByText("Category 1")).toBeInTheDocument();
   });
 
   it("lets ADMIN browse inactive categories and reactivate after confirmation", async () => {
