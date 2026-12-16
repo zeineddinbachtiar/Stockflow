@@ -381,7 +381,7 @@ role-based E2E coverage remain deferred separately.
 ### GitHub Actions CI Run #55
 
 - **Historical checkpoint:** This was the latest verified CI result on
-  14 December 2026; it has since been superseded by Run #56.
+  14 December 2026; it was later superseded by Run #56 and then Run #57.
 - **Commit:** `87536f094c1596bbf108c26119a115393447041c`.
 - **URL:** https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49320929491.
 - **Backend:** 181 integration tests passed; 0 failed.
@@ -447,14 +447,82 @@ dependency audit only.
   lint, typecheck, or build.
 - No historical command is represented as rerun during this documentation task.
 
-## GitHub Actions CI Run #56 — 16 December 2026
+## Historical GitHub Actions CI Run #56 — 16 December 2026
 
 - **Commit:** `146092f11541430ac896db0ebc87a9fd10b6ff2b`
   (`docs: update project status and documentation`).
 - **Result:** Both CI jobs succeeded.
 - **Official Actions run:** https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49761968143.
-- **Evidence boundary:** Run #56 verifies the committed documentation baseline
-  at `146092f`; it does not verify this follow-up working-tree correction.
+- **Historical evidence boundary:** At the time of this entry, Run #56 verified
+  the committed documentation baseline at `146092f`; it did not verify the
+  follow-up correction then under review. Run #57 below supersedes it as the
+  latest CI evidence.
+
+## Final Phase 7 Documentation Closeout — 16 December 2026
+
+### Git and CI baseline
+
+- Before this documentation update, branch `main` and `origin/main` matched at
+  HEAD `1207ce11bae9f9828fba1339d33312a4d3993f86`
+  (`docs: reconcile project status after closeout`); the tracked worktree was
+  clean. Existing untracked files were preserved.
+- GitHub Actions Run #57 completed successfully for that HEAD. The run started
+  at `2026-12-16T10:17:42Z`; both jobs and all reported steps succeeded.
+- Official Actions run:
+  https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49773245574.
+- The backend/Docker job passed dependency installation, production dependency
+  audit, integration tests, the ADMIN browser E2E smoke, Compose validation,
+  and Docker image build. The frontend job passed installation, ESLint, tests
+  with coverage, and build. No Run #57 test counts or coverage percentages are
+  claimed here.
+- CI's `npm audit --omit=dev` checks production dependencies only. The full
+  root and frontend audits below are separate local results.
+
+### Phase 7.1 dependency/database verification
+
+- Runtime: Node `v22.19.0`, npm `10.9.3`; root manifest requires Node
+  `>=22.13.0`. Frontend declares no separate engine requirement.
+- Root and frontend `package.json` root lock metadata matched; both lockfiles
+  use lockfile version 3.
+- From repository root, `npm ls --depth=0`: **exit 0**, no missing, invalid,
+  or extraneous dependencies.
+- From repository root, full `npm audit`: **exit 0**, `found 0 vulnerabilities`.
+- From `frontend`, `npm ls --depth=0`: **exit 0**, no missing, invalid, or
+  extraneous dependencies.
+- From `frontend`, full `npm audit`: **exit 0**, `found 0 vulnerabilities`.
+- `docker compose config --quiet`: **exit 0**.
+- The migration-runner integration evidence in CI covers ordered discovery,
+  migrations `001`–`005` on a fresh isolated schema, repeated-run
+  idempotence, rollback on failure, advisory-lock serialization, existing-row
+  preservation while upgrading, session-data backfill, and an already-current
+  schema remaining unchanged.
+- The test evidence exercises the migration runner on fresh/isolated schemas;
+  it does not claim that the Docker first-volume initialization script was
+  executed in this final verification. The initialization script and Compose
+  role configuration were inspected, and Compose configuration validation
+  passed. No development database or existing Docker volume was reset.
+
+### Phase 7.3 and remaining phase acceptance
+
+- SF-01 through SF-06 acceptance was reviewed against committed
+  implementation/tests; all six commits are ancestors of the verified HEAD.
+- Run #57 passed integration and frontend test jobs. No per-suite test counts
+  are inferred from the job summary.
+- Phase 7.3 is accepted as **Committed**. The unverified exact numbered
+  subphase mapping for SF-01, SF-02, and SF-06 is not an acceptance blocker.
+- The project owner approved the portfolio/demo product and architecture risk
+  dispositions recorded in [DECISIONS.md](./DECISIONS.md) on 16 December 2026.
+- Phase 7.5 and Phase 7.6 are **Locally Validated** by this closeout. The
+  current documentation edits remain uncommitted because this task prohibits
+  staging and committing; they are not described as committed.
+
+### Documentation checks for this closeout
+
+- File-scoped Prettier check on the six approved files: **passed**.
+- `git diff --check`: **passed**.
+- No source changes were made. Application tests, typechecks, lint, and builds
+  were not rerun because this closeout changes documentation only; Run #57 is
+  the verified CI evidence for the code baseline.
 
 ## Validation Rules and Evidence Classification
 

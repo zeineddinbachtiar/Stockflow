@@ -2,13 +2,16 @@
 
 This register preserves resolved work for traceability and keeps incomplete work visible. Priorities are retained from the source audit where available; additional findings without an approved priority are marked **Unassigned** rather than guessed.
 
-Statuses follow the project ledger vocabulary:
+Implementation statuses follow the project ledger vocabulary:
 
 - **Planned**
 - **In Progress**
 - **Implemented**
 - **Locally Validated**
 - **Committed**
+
+Current risk dispositions are stated separately as **Resolved**, **Accepted
+for portfolio/demo scope**, or **Deferred**.
 
 For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Recovery Plan_ (17 November 2026), Section 5. Current implementation status is distinguished from the original audit finding.
 
@@ -108,14 +111,14 @@ For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Rec
 - **Current implementation — Orders:** Orders page and form tests now cover draft creation/editing, confirmation, cancellation, relevant stock-query invalidation, role behavior, inactive-product confirmation rejection, validation, pending submission, and error states. The targeted run passed 18 tests across the two test files; the implementation was committed in `93f7566045fb493133031133f26e8e3a2246466e`.
 - **Current implementation — Full-stack E2E:** `tests/e2e/orders-workflow.spec.ts` exercises one ADMIN browser workflow using the real frontend, API, and PostgreSQL test database. It creates a draft order, confirms it, verifies stock reduction, cancels it, and verifies stock restoration and stock movement records. The test does not establish a complete role-based E2E matrix.
 - **Committed implementation:** The full-stack E2E workflow is committed in `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2`. Later hardening and validation are also committed.
-- **Latest CI validation:** GitHub Actions CI Run #56 succeeded for commit `146092f11541430ac896db0ebc87a9fd10b6ff2b`; both jobs passed. See https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49761968143. The backend/Docker job includes the focused ADMIN order lifecycle: draft creation, confirmation, stock deduction, cancellation, and stock restoration.
+- **Latest CI validation:** GitHub Actions CI Run #57 succeeded for commit `1207ce11bae9f9828fba1339d33312a4d3993f86`; both jobs and all reported steps passed. See https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49773245574. The backend/Docker job includes the focused ADMIN order lifecycle: draft creation, confirmation, stock deduction, cancellation, and stock restoration. Run #56 remains historical validation.
 - **Local Windows E2E validation — 24 November 2026:** `npm run test:e2e -- --workers=1` reported **1 test passed**. The runner verified `stockflow_test_db`, created a unique schema, applied migrations, seeded fixtures, started the API and frontend, and removed the schema after the test. A separate PostgreSQL query confirmed that the schema no longer existed. No listeners remained on ports 3301 and 5181, and no matching E2E/API/frontend Node.js processes were found.
 - **Runner hardening:** Windows Job Object containment, frontend environment isolation, per-run schema ownership, and post-run cleanup are included in the locally validated runner. The frontend environment isolation probe passed before database provisioning. Playwright trace is configured to be retained on failure.
 - **Evidence:** [InventoryPage tests](../frontend/src/pages/InventoryPage.test.tsx), [InventoryOperationDialog tests](../frontend/src/features/inventory/InventoryOperationDialog.test.tsx), [OrdersPage tests](../frontend/src/pages/OrdersPage.test.tsx), [OrderFormDialog tests](../frontend/src/features/orders/OrderFormDialog.test.tsx), [E2E workflow](../tests/e2e/orders-workflow.spec.ts), [E2E runner](../scripts/run-e2e.mjs), [Windows process-tree helper](../scripts/process-tree.mjs), [Windows Job Object host](../scripts/windows-job-host.ps1), and [Windows native helper](../scripts/windows-job-native.cs).
-- **Remaining limitations:** Only one ADMIN E2E workflow is covered. Sales/warehouse role workflows, insufficient-stock E2E behavior, login refresh/recovery through the browser, and SIGINT/SIGTERM runtime interruption are not established by this E2E scenario. CI confirms this same focused workflow, not a role-based matrix.
+- **Accepted/deferred limitations:** The single ADMIN E2E workflow is the approved portfolio/demo smoke scope. Sales/warehouse role workflows, separate insufficient-stock E2E, and browser-level refresh/recovery are not part of this scenario. SIGINT/SIGTERM interruption tests are deferred; the ordinary runner workflow is covered, not interruption behavior.
 - **Impact:** Operational UI or integration regressions can escape coverage outside the tested flows; targeted E2E evidence is not full coverage.
 - **Acceptance:** Keep the focused inventory and order UI workflows; retain the full-stack ADMIN smoke workflow; verify environment and database isolation; keep cleanup bounded and safe; and document the limits of the single E2E scenario. Additional role-specific E2E cases should be added only when they cover integration risks not already protected by backend integration and frontend tests.
-- **Status:** **Committed** — 7.4.1 and 7.4.2 are committed, and 7.4.4 is committed in implementation commit `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2` and included in successful CI Run #56. This is a focused ADMIN workflow, not a complete Sales/Warehouse role-based E2E matrix. Additional role-specific scenarios should be driven by uncovered integration risks rather than represented as a failed or incomplete implementation.
+- **Status:** **Committed** — 7.4.1 and 7.4.2 are committed, and 7.4.4 is committed in implementation commit `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2` and included in successful CI Run #57. The project owner approved this focused ADMIN workflow as the portfolio/demo smoke scope. It is not a complete Sales/Warehouse role-based E2E matrix; additional scenarios are deferred unless they address an identified uncovered integration risk.
 
 ## SF-11 — Modal Lifecycle and Accessibility Gaps
 
@@ -162,14 +165,17 @@ For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Rec
 - **Verified test setup:** [scripts/setup-test-db.mjs](../scripts/setup-test-db.mjs) verifies and prepares the dedicated integration test database and migration history. [scripts/run-e2e.mjs](../scripts/run-e2e.mjs) creates and validates an isolated per-run E2E schema. These checks serve different purposes and must both remain.
 - **P0 accessibility and error handling:** [AppLayout](../frontend/src/components/layout/AppLayout.tsx) includes the skip link, [global styles](../frontend/src/index.css) include explicit `:focus-visible` behavior, SF-11 provides shared modal lifecycle/focus handling, risky order/inventory operations use confirmation dialogs, and dashboard and operational query states include visible error/retry handling. Supporting option queries also expose errors and retry behavior.
 - **Verified implementation commits:** SF-11 is committed in `c55120e3da5a7cb6ca21a0de7d5e264b11536b39`; SF-12 is committed in `b048817286c3a4fc8a1618d31b4bc6db413d7504`.
-- **Remaining closeout work:** The documentation closeout commit `146092f11541430ac896db0ebc87a9fd10b6ff2b` exists and CI Run #56 succeeded. This review found outdated cross-document references that still require correction; Run #56 does not validate this follow-up correction. Completed UI/source cleanup findings must not be reopened without new evidence.
-- **Status:** **In Progress** — the current cross-document corrections must be validated and committed before SF-14 can close.
+- **Final closeout:** Cross-document references and cleanup findings have been reconciled in the six-file documentation closeout. Run #57 is the latest CI evidence for the code baseline; the final documentation-only changes are locally validated but remain uncommitted because this closeout prohibits staging and committing. Completed UI/source cleanup findings must not be reopened without new evidence.
+- **Status:** **Locally Validated** — documentation/frontend cleanup acceptance is met in the current worktree. This is not labeled Committed without a Git commit.
 
 ---
 
 ## Additional Security and Architecture Review Observations
 
-The following observations were identified during the subsequent source review. They are not assigned SF identifiers or priorities because their final scope depends on product policy, deployment model, and explicit security decisions. They must not be silently treated as resolved by SF-04 or SF-05.
+These observations remain separate from SF-01–SF-14. Their original unassigned
+priorities are preserved; the project owner approved their current dispositions
+for portfolio/demo scope on 16 December 2026. See [DECISIONS.md](./DECISIONS.md).
+They must not be represented as production-readiness certification.
 
 ### A. Public Registration and User Administration
 
@@ -177,8 +183,8 @@ The following observations were identified during the subsequent source review. 
 - **Access implication:** A registered sales user can access customer and inventory operations allowed by the `SALES_STAFF` role. The reviewed customer routes do not establish per-sales customer ownership restrictions.
 - **Administration gap:** No complete user-management API was found for administrators to list users, change roles, or deactivate accounts.
 - **Risk:** If the deployment is intended for an internal organization, unrestricted self-registration and broad shared customer access may not match the intended security boundary.
-- **Required decisions:** Decide whether registration is public, invite-only, or administrator-controlled; whether customers are shared or owned by a sales user; and which user-management actions administrators require.
-- **Status:** **Open — policy and access-boundary decisions required.** Do not disable registration or add ownership restrictions without confirming the intended product model.
+- **Approved disposition (16 December 2026):** For the portfolio/demo scope, registration remains public and creates `SALES_STAFF`; invitation-only onboarding and administrator-facing user management are outside scope; customer records are shared master data across sales users, with no per-sales ownership restriction.
+- **Status:** **Accepted for portfolio/demo scope** — these decisions do not certify the application for multi-user organizational production deployment. Reassess before expanding to that deployment model.
 
 ### B. Refresh-Session Hardening
 
@@ -186,8 +192,8 @@ The following observations were identified during the subsequent source review. 
 - **Reuse and logout behavior:** Reuse of a consumed refresh token revokes only its corresponding session. Unknown refresh tokens do not revoke unrelated sessions. Logout idempotently revokes the current session.
 - **Evidence:** [auth-session repository](../src/repositories/auth-session.repositories.ts), [authentication service](../src/services/auth.service.ts), [refresh-token utility](../src/utils/refresh-token.ts), and [JWT utility](../src/utils/jwt.ts). The implementation is committed in `bc7fe48aa186988e946fc1620e671e42ec75c612`.
 - **Cleanup command:** `npm run auth-sessions:cleanup` executes the compiled script under `dist/scripts/cleanup-auth-sessions.js`; run `npm run build` before invoking it when the compiled output is not current. It defaults to dry-run; deletion requires `--execute`. The default batch size is 100, with a default maximum of 10 batches; the maximum batch size is 250 and the maximum invocation size is 1000 batches. Unrevoked expired sessions become eligible after 30 days beyond effective expiry, while revoked sessions become eligible after 90 days from revocation. Refresh-token history is removed by foreign-key cascade.
-- **Residual risks:** Frontend tokens remain in JavaScript-accessible `sessionStorage`, public registration can reveal duplicate-email existence through a distinct conflict response, the default rate-limit store is in-memory and requires a shared store for multiple application instances, and the cleanup command has no scheduled job in the repository.
-- **Status:** **Open — residual browser-storage, enumeration, distributed-rate-limit, and scheduling risks remain; refresh-session hardening itself is implemented.**
+- **Accepted/deferred residuals:** JavaScript-readable `sessionStorage` and distinct duplicate-email conflict responses are accepted for the portfolio/demo scope. The in-memory rate limiter is accepted only for a single application instance. Manual cleanup is accepted at current scale; scheduling is deferred.
+- **Status:** **Resolved with accepted limitations** — refresh-session hardening is implemented; the residual risks and deployment boundary are approved in [DECISIONS.md](./DECISIONS.md) on 16 December 2026. No authentication storage architecture change is included.
 
 ### C. Transaction Error Preservation
 
@@ -206,23 +212,24 @@ The following observations were identified during the subsequent source review. 
 
 - **Observation:** The PostgreSQL pool has a finite connection limit and connection timeout, but the reviewed configuration does not establish explicit `statement_timeout` or `lock_timeout` values.
 - **Risk:** Long-running statements or lock waits may consume connections and delay other requests.
-- **Required work:** Review expected request duration, transaction behavior, and deployment environment before selecting timeout values. Do not choose arbitrary limits without workload evidence.
-- **Status:** **Open — operational hardening review required.**
+- **Deferred work:** Review expected request duration, transaction behavior, and deployment environment before selecting timeout values. Do not choose arbitrary limits without workload evidence.
+- **Approved disposition (16 December 2026):** Defer `statement_timeout` and `lock_timeout` until workload and deployment requirements justify concrete values.
+- **Status:** **Deferred** — do not choose arbitrary timeout values.
 
 ### F. Order Price Snapshot Policy
 
 - **Observation:** The order item price is captured when a draft is created or updated and is subsequently used during confirmation.
 - **Risk/decision:** This means a product price change after draft creation does not automatically change the existing draft price.
-- **Required decision:** Confirm whether this snapshot behavior is the intended sales policy or whether confirmation must revalidate current product pricing.
-- **Status:** **Open — business policy confirmation required.** This is not automatically a defect.
+- **Approved policy (16 December 2026):** A draft retains the unit price captured at its latest creation or item update; confirmation uses that saved snapshot and does not revalidate the current product price. The implementation already follows this policy.
+- **Status:** **Resolved by approved policy** — an additional price-change-then-confirm regression test may strengthen evidence, but no behavior defect was identified.
 
 ### G. Test Infrastructure Complexity
 
 - **Observation:** The E2E runner includes Windows Job Object containment, a PowerShell host, and a native helper in addition to the cross-platform runner.
 - **Risk:** Test infrastructure has non-trivial implementation and maintenance cost relative to the current single E2E scenario.
-- **Current decision:** Preserve the validated runner for the current closeout. Do not expand its process-management scope without a demonstrated requirement.
+- **Approved disposition:** Preserve the validated runner for the current portfolio/demo closeout. Simplification remains deferred unless a demonstrated maintenance requirement appears.
 - **Potential improvement:** Evaluate a simpler process-management approach after the E2E workflow and CI requirements stabilize. Any simplification must preserve database isolation and safe cleanup.
-- **Status:** **Open — maintainability review deferred; not a blocker for the current E2E workflow.**
+- **Status:** **Deferred — not a blocker for the accepted E2E workflow.**
 
 ## Phase 7.6 Closeout Findings (9 December 2026)
 
@@ -272,14 +279,48 @@ The following observations were identified during the subsequent source review. 
   configuration, API image build, healthy PostgreSQL/API containers, and HTTP
   200 health/readiness responses without volume reset or destructive migration.
 
-**Closeout classification:** The dependency findings recorded on 9 December
-were accurate for that date. Dependency updates were committed in
+**Historical closeout classification (14 December):** The dependency findings
+recorded on 9 December were accurate for that date. Dependency updates were committed in
 `2394f6c5b71397000b4f6be11260e610cb697242`; later local root and frontend full
 dependency audits reported zero vulnerabilities, and CI Run #55 confirmed zero
 vulnerabilities in the production dependency audit using
 `npm audit --omit=dev` (CI did not perform a full development-dependency
-audit). The single ADMIN E2E scope limitation and existing business/security
-follow-ups remain non-blocking items requiring separate scope.
+audit). At that checkpoint, the single ADMIN E2E scope limitation and
+business/security follow-ups remained non-blocking items requiring separate
+scope. The current owner-approved scope is recorded below and in
+[DECISIONS.md](./DECISIONS.md).
+
+## Final Phase 7 Closeout Findings (16 December 2026)
+
+- **Repository baseline:** `main` and `origin/main` matched at
+  `1207ce11bae9f9828fba1339d33312a4d3993f86`
+  (`docs: reconcile project status after closeout`) before this documentation
+  update; the tracked worktree was clean and existing untracked files were
+  preserved.
+- **Latest CI:** GitHub Actions Run #57 succeeded on that commit. Both jobs and
+  all reported steps passed:
+  https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49773245574.
+- **Phase 7.1:** Root and frontend `npm ls --depth=0` passed without missing,
+  invalid, or extraneous dependencies. Both full `npm audit` runs reported
+  zero vulnerabilities; root/frontend lockfile metadata matched the manifests.
+  `docker compose config --quiet` passed. Migration-runner CI tests cover
+  fresh isolated schemas, ordered/idempotent execution, rollback, advisory
+  locking, existing-data preservation, and upgrade through migration `005`.
+  The CI audit itself is production-only; the full root/frontend audits above
+  are separate local evidence. No development database or existing Docker
+  volume was reset.
+- **Phase 7.3:** SF-01 through SF-06 acceptance criteria are satisfied by the
+  committed implementations/tests and successful Run #57 test jobs. Missing
+  exact numbered subphase mappings for SF-01, SF-02, and SF-06 do not prevent
+  phase closure.
+- **Risk dispositions:** The project owner approved the portfolio/demo
+  decisions recorded in [DECISIONS.md](./DECISIONS.md). No production-readiness
+  certification is made. Accepted risks and deferred work are not
+  implementation defects.
+- **Documentation closeout:** SF-14 cross-document/frontend cleanup has been
+  reconciled across the six approved files. The final docs passed the
+  file-scoped Prettier check and `git diff --check`; these changes remain
+  uncommitted because this task prohibits staging and committing.
 
 ## Register Maintenance Rules
 

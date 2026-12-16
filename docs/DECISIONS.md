@@ -60,3 +60,49 @@ The current implementation and tests supporting this decision include
 `src/services/order.service.ts`, `tests/integration/master-data.test.ts`, and
 `tests/integration/product-lifecycle.test.ts`. The implementation was committed
 as part of `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`.
+
+## Phase 7.6 — Portfolio/Demo Product and Architecture Risk Decisions
+
+**Approval:** Project owner, 16 December 2026.
+
+These decisions define the accepted portfolio/demo scope. They do not certify
+StockFlow as production-ready for multi-user organizational deployment.
+
+### Product and account scope
+
+1. Customer records are shared master data across sales users in the current
+   product scope. Per-sales-user customer ownership is not required.
+2. Public registration remains enabled for the demo and creates
+   `SALES_STAFF` accounts. Invitation-only onboarding and administrator-facing
+   user management are outside the current portfolio scope.
+3. Duplicate-email registration continues to return its current distinct
+   conflict response. The associated account-enumeration risk is accepted for
+   this scope.
+4. An order draft retains the unit price captured at its latest creation or
+   item update. Confirmation uses that saved price snapshot; it does not
+   revalidate the current product price.
+
+### Security and operational risk disposition
+
+1. Existing refresh-session controls remain the accepted implementation:
+   hashed refresh tokens, atomic one-time rotation, replay handling, a
+   30-day idle lifetime, and a 90-day absolute lifetime. JavaScript-readable
+   `sessionStorage` remains an accepted portfolio/demo limitation; no
+   authentication-storage architecture change is approved by this decision.
+2. The in-memory rate limiter is accepted only for a single application
+   instance. A multi-instance deployment requires a shared rate-limit store
+   and is outside this scope.
+3. Bounded manual authentication-session cleanup is accepted at the current
+   deployment scale. Automated scheduling is deferred.
+4. PostgreSQL `statement_timeout` and `lock_timeout` are deferred until
+   workload and deployment requirements justify concrete values.
+5. The single ADMIN browser E2E order-lifecycle workflow is the intentional
+   full-stack smoke scope. Additional role-based browser scenarios are not
+   required unless a specific uncovered integration risk is identified.
+6. SIGINT/SIGTERM E2E interruption testing is deferred. Preserve the current
+   isolated runner; simplification is also deferred until a demonstrated
+   maintenance need exists.
+
+These decisions are limited to the portfolio/demo scope. Any move toward
+multi-user organizational production deployment requires a new security,
+operational, and product acceptance review.

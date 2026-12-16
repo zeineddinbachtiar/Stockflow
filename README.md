@@ -651,7 +651,7 @@ Current security and operational limitations include:
 
 Refresh-session hardening does not resolve the listed user-management, sales-user ownership, or browser-storage limitations. These limitations should be reviewed before using StockFlow in an organization with strict user isolation, centralized account administration, or extended session-security requirements.
 
-Production deployments must configure HTTPS, secure secret management, correct reverse-proxy settings, actual frontend origins, and an appropriate user onboarding policy.
+StockFlow is a portfolio/demo application and is not certified as production-ready for multi-user organizational deployment. Any separate production deployment would require an explicit readiness review, including HTTPS, secret management, reverse-proxy configuration, frontend origins, account governance, and deployment-appropriate rate limiting and operations.
 
 ## Docker Operations
 
@@ -718,12 +718,14 @@ Workflow definition:
 .github/workflows/ci.yml
 ```
 
-The latest successful GitHub Actions validation is Run #56 for commit
-`146092f11541430ac896db0ebc87a9fd10b6ff2b` (`146092f`):
-https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49761968143.
-Both quality jobs succeeded, including the Playwright browser E2E step in the
-backend/Docker job. The E2E coverage remains one ADMIN order-lifecycle smoke
-workflow, not a complete Sales/Warehouse role-based E2E matrix.
+The latest successful GitHub Actions validation is Run #57 for commit
+`1207ce11bae9f9828fba1339d33312a4d3993f86` (`1207ce1`):
+https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49773245574.
+Both quality jobs and all reported steps succeeded, including the production
+dependency audit, integration tests, focused Playwright E2E, Docker Compose
+validation/image build, frontend tests with coverage, and frontend build. The
+E2E scope is one ADMIN order-lifecycle smoke workflow, not a complete
+Sales/Warehouse role-based browser matrix.
 
 ## Project Structure
 
@@ -797,22 +799,30 @@ StockFlow has an established backend API, React frontend, relational database sc
 
 The project has also passed a local full-stack ADMIN order lifecycle E2E smoke workflow using a real browser, API, and PostgreSQL database.
 
-The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI Run #56 passed.
+The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI Run #57 passed.
 
-The latest committed documentation baseline is
-`146092f11541430ac896db0ebc87a9fd10b6ff2b`
-(`docs: update project status and documentation`). SF-13 is **Committed**:
-the approved category policy is recorded in `docs/DECISIONS.md` in that commit,
-and its implementation and integration tests were committed in
-`56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`. The SF-14 implementation cleanup
-findings have been addressed or reconciled, but this follow-up consistency
-review found outdated cross-document references. SF-14 remains **In Progress**
-until these corrections are validated and committed; Run #56 verifies the
-previous documentation baseline, not this follow-up correction. SF-09 through
-SF-13 are committed. Security follow-ups, including user access governance and
-customer ownership boundaries, remain outstanding. E2E currently covers one
-ADMIN workflow, not a complete role-based matrix. Phase 7.5 and Phase 7.6
-remain in progress.
+The latest verified Git baseline is
+`1207ce11bae9f9828fba1339d33312a4d3993f86`
+(`docs: reconcile project status after closeout`), with `main` and
+`origin/main` synchronized before this documentation update. Phase 7.1
+dependency/database acceptance and Phase 7.3 SF-01–SF-06 acceptance passed.
+Phase 7.5 issue acceptance and Phase 7.6 risk dispositions are recorded in the
+project status, roadmap, known-issues register, and decisions record. SF-14's
+cross-document/frontend cleanup findings are reconciled in this closeout.
+
+The approved portfolio/demo scope treats customer records as shared master
+data, keeps public registration for `SALES_STAFF`, and excludes invitation-only
+onboarding and administrator-facing user management. Draft order prices are
+snapshotted at creation or the latest item update and retained at confirmation.
+In-memory rate limiting is accepted only for a single application instance;
+session cleanup remains manual at current scale; database statement/lock
+timeouts and SIGINT/SIGTERM interruption tests are deferred. The single ADMIN
+browser E2E workflow is the accepted full-stack smoke scope. These decisions do
+not certify the application for multi-user organizational production use.
+
+The final documentation changes are locally validated but remain uncommitted
+because this closeout explicitly prohibits staging and committing. Therefore
+Phase 7.5 and Phase 7.6 are Locally Validated, not represented as Committed.
 
 Project progress and evidence are tracked in:
 
