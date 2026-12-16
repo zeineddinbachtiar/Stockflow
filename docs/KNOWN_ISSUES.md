@@ -111,14 +111,14 @@ For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Rec
 - **Current implementation — Orders:** Orders page and form tests now cover draft creation/editing, confirmation, cancellation, relevant stock-query invalidation, role behavior, inactive-product confirmation rejection, validation, pending submission, and error states. The targeted run passed 18 tests across the two test files; the implementation was committed in `93f7566045fb493133031133f26e8e3a2246466e`.
 - **Current implementation — Full-stack E2E:** `tests/e2e/orders-workflow.spec.ts` exercises one ADMIN browser workflow using the real frontend, API, and PostgreSQL test database. It creates a draft order, confirms it, verifies stock reduction, cancels it, and verifies stock restoration and stock movement records. The test does not establish a complete role-based E2E matrix.
 - **Committed implementation:** The full-stack E2E workflow is committed in `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2`. Later hardening and validation are also committed.
-- **Latest CI validation:** GitHub Actions CI Run #57 succeeded for commit `1207ce11bae9f9828fba1339d33312a4d3993f86`; both jobs and all reported steps passed. See https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49773245574. The backend/Docker job includes the focused ADMIN order lifecycle: draft creation, confirmation, stock deduction, cancellation, and stock restoration. Run #56 remains historical validation.
+- **Latest CI validation:** GitHub Actions CI Run #58 succeeded for commit `092d43d36d24d9c4affbbc19363b266b04bfa525`; both jobs and all reported steps passed. See https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49797382572. The backend/Docker job includes the focused ADMIN order lifecycle: draft creation, confirmation, stock deduction, cancellation, and stock restoration. Runs #56 and #57 remain historical validation.
 - **Local Windows E2E validation — 24 November 2026:** `npm run test:e2e -- --workers=1` reported **1 test passed**. The runner verified `stockflow_test_db`, created a unique schema, applied migrations, seeded fixtures, started the API and frontend, and removed the schema after the test. A separate PostgreSQL query confirmed that the schema no longer existed. No listeners remained on ports 3301 and 5181, and no matching E2E/API/frontend Node.js processes were found.
 - **Runner hardening:** Windows Job Object containment, frontend environment isolation, per-run schema ownership, and post-run cleanup are included in the locally validated runner. The frontend environment isolation probe passed before database provisioning. Playwright trace is configured to be retained on failure.
 - **Evidence:** [InventoryPage tests](../frontend/src/pages/InventoryPage.test.tsx), [InventoryOperationDialog tests](../frontend/src/features/inventory/InventoryOperationDialog.test.tsx), [OrdersPage tests](../frontend/src/pages/OrdersPage.test.tsx), [OrderFormDialog tests](../frontend/src/features/orders/OrderFormDialog.test.tsx), [E2E workflow](../tests/e2e/orders-workflow.spec.ts), [E2E runner](../scripts/run-e2e.mjs), [Windows process-tree helper](../scripts/process-tree.mjs), [Windows Job Object host](../scripts/windows-job-host.ps1), and [Windows native helper](../scripts/windows-job-native.cs).
 - **Accepted/deferred limitations:** The single ADMIN E2E workflow is the approved portfolio/demo smoke scope. Sales/warehouse role workflows, separate insufficient-stock E2E, and browser-level refresh/recovery are not part of this scenario. SIGINT/SIGTERM interruption tests are deferred; the ordinary runner workflow is covered, not interruption behavior.
 - **Impact:** Operational UI or integration regressions can escape coverage outside the tested flows; targeted E2E evidence is not full coverage.
 - **Acceptance:** Keep the focused inventory and order UI workflows; retain the full-stack ADMIN smoke workflow; verify environment and database isolation; keep cleanup bounded and safe; and document the limits of the single E2E scenario. Additional role-specific E2E cases should be added only when they cover integration risks not already protected by backend integration and frontend tests.
-- **Status:** **Committed** — 7.4.1 and 7.4.2 are committed, and 7.4.4 is committed in implementation commit `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2` and included in successful CI Run #57. The project owner approved this focused ADMIN workflow as the portfolio/demo smoke scope. It is not a complete Sales/Warehouse role-based E2E matrix; additional scenarios are deferred unless they address an identified uncovered integration risk.
+- **Status:** **Committed** — 7.4.1 and 7.4.2 are committed, and 7.4.4 is committed in implementation commit `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2` and included in successful CI Run #58. The project owner approved this focused ADMIN workflow as the portfolio/demo smoke scope. It is not a complete Sales/Warehouse role-based E2E matrix; additional scenarios are deferred unless they address an identified uncovered integration risk.
 
 ## SF-11 — Modal Lifecycle and Accessibility Gaps
 
@@ -165,8 +165,8 @@ For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Rec
 - **Verified test setup:** [scripts/setup-test-db.mjs](../scripts/setup-test-db.mjs) verifies and prepares the dedicated integration test database and migration history. [scripts/run-e2e.mjs](../scripts/run-e2e.mjs) creates and validates an isolated per-run E2E schema. These checks serve different purposes and must both remain.
 - **P0 accessibility and error handling:** [AppLayout](../frontend/src/components/layout/AppLayout.tsx) includes the skip link, [global styles](../frontend/src/index.css) include explicit `:focus-visible` behavior, SF-11 provides shared modal lifecycle/focus handling, risky order/inventory operations use confirmation dialogs, and dashboard and operational query states include visible error/retry handling. Supporting option queries also expose errors and retry behavior.
 - **Verified implementation commits:** SF-11 is committed in `c55120e3da5a7cb6ca21a0de7d5e264b11536b39`; SF-12 is committed in `b048817286c3a4fc8a1618d31b4bc6db413d7504`.
-- **Final closeout:** Cross-document references and cleanup findings have been reconciled in the six-file documentation closeout. Run #57 is the latest CI evidence for the code baseline; the final documentation-only changes are locally validated but remain uncommitted because this closeout prohibits staging and committing. Completed UI/source cleanup findings must not be reopened without new evidence.
-- **Status:** **Locally Validated** — documentation/frontend cleanup acceptance is met in the current worktree. This is not labeled Committed without a Git commit.
+- **Final closeout:** Cross-document references and cleanup findings were reconciled in the final documentation closeout, committed as `092d43d36d24d9c4affbbc19363b266b04bfa525`. GitHub Actions Run #58 is the latest CI evidence. The post-commit evidence and verification boundary are recorded in [VALIDATION_LOG.md](./VALIDATION_LOG.md). Completed UI/source cleanup findings must not be reopened without new evidence.
+- **Status:** **Committed** — `092d43d36d24d9c4affbbc19363b266b04bfa525`.
 
 ---
 
@@ -297,7 +297,7 @@ scope. The current owner-approved scope is recorded below and in
   (`docs: reconcile project status after closeout`) before this documentation
   update; the tracked worktree was clean and existing untracked files were
   preserved.
-- **Latest CI:** GitHub Actions Run #57 succeeded on that commit. Both jobs and
+- **Latest CI at this checkpoint:** GitHub Actions Run #57 succeeded on that commit. Both jobs and
   all reported steps passed:
   https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49773245574.
 - **Phase 7.1:** Root and frontend `npm ls --depth=0` passed without missing,
@@ -317,10 +317,14 @@ scope. The current owner-approved scope is recorded below and in
   decisions recorded in [DECISIONS.md](./DECISIONS.md). No production-readiness
   certification is made. Accepted risks and deferred work are not
   implementation defects.
-- **Documentation closeout:** SF-14 cross-document/frontend cleanup has been
-  reconciled across the six approved files. The final docs passed the
-  file-scoped Prettier check and `git diff --check`; these changes remain
-  uncommitted because this task prohibits staging and committing.
+- **Post-commit documentation reconciliation:** SF-14 cross-document/frontend
+  cleanup and Phase 7 closeout were committed in
+  `092d43d36d24d9c4affbbc19363b266b04bfa525` and pushed to `origin/main`.
+  GitHub Actions Run #58 completed successfully; both jobs and all reported
+  steps passed. See [VALIDATION_LOG.md](./VALIDATION_LOG.md) for the CI scope.
+  Compose validation and image build do not directly test the Docker
+  first-volume initialization script; it was not run in this final
+  verification.
 
 ## Register Maintenance Rules
 

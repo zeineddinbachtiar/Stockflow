@@ -7,19 +7,23 @@ automatically imply that its containing phase is complete.
 
 ## Phase Summary
 
-| Phase                                                     | Scope                                                                                                                                                                                                                      | Dependency                                                         | Acceptance criteria                                                                                                                                                      | Actual status                                                                                                                                                                                                       |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 7.0 — Repository & Worktree Reconciliation                | Establish branch, HEAD, remote, and worktree baseline; preserve unrelated local work.                                                                                                                                      | Initial prerequisite                                               | Branch and remote baseline are known; no unrelated work is overwritten; worktree state is recorded.                                                                      | Locally Validated — at closeout start, `main` and `origin/main` matched at `1207ce1`; the tracked worktree was clean and unrelated untracked files were preserved.                                                  |
-| 7.1 — Dependencies & Database Baseline                    | Review dependency manifests/lockfiles and establish a safe, repeatable database baseline.                                                                                                                                  | 7.0                                                                | Dependency state and database baseline are verified without data reset or unintended schema/data changes.                                                                | **Committed** — root/frontend dependency trees and full audits passed; lock metadata matched; migration tests cover fresh-schema, upgrade, idempotency, rollback, locking and preservation; Compose config passed.  |
-| 7.2 — Full Local Quality Gate                             | Establish the local test, typecheck, lint, formatting, and coverage baseline.                                                                                                                                              | 7.1                                                                | Required local quality commands pass and measured coverage is recorded.                                                                                                  | Locally Validated — historical baseline recorded in [VALIDATION_LOG.md](./VALIDATION_LOG.md). This baseline has not been rerun as a full regression after subsequent changes.                                       |
-| 7.3 — P1 Runtime & Business Risks                         | Resolve high-impact runtime, data, and business-rule risks.                                                                                                                                                                | 7.1 and 7.2                                                        | Each approved P1 scope has verified acceptance evidence; unresolved work remains visible.                                                                                | **Committed** — SF-01 through SF-06 meet their acceptance criteria; separate accepted/deferred risks remain visible. Missing exact subphase mapping for SF-01, SF-02, and SF-06 is not a closure blocker.           |
-| 7.4 — Integration & Frontend Workflow Coverage            | Verify inventory issue/adjustment/reorder-level UI flows, full order draft-to-cancellation UI lifecycle, SF-08 paginated dropdown options, and a full-stack E2E smoke workflow.                                            | 7.2; SF-07 project ledger                                          | Inventory and orders workflows are verified, then a role-appropriate UI/API/database smoke workflow passes.                                                              | **Committed** — 7.4.1–7.4.4 have committed implementation evidence. CI Run #57 passed the focused ADMIN E2E workflow; the suite is not a complete Sales/Warehouse browser matrix.                                   |
-| 7.5 — Accessibility, Error States & Master Data Lifecycle | Close modal focus/Escape gaps, define consistent inactive-resource lifecycle, surface stale-data errors, document and verify the approved category deactivation policy, and complete final documentation/frontend cleanup. | 7.2; relevant master-data/API behavior and approved business rules | Accessible focus and Escape behavior, explicit stale-data errors, approved category/resource lifecycle rules, and verified cleanup meet their issue acceptance criteria. | **Locally Validated** — SF-09 and SF-11–SF-13 are committed; SF-14 cross-document/frontend cleanup passes the final local documentation checks. The final docs are uncommitted under the no-commit instruction.     |
-| 7.6 — Final Hardening & CI Closeout                       | Final risk review, regression gate, dependency audit, and CI/deployment closeout.                                                                                                                                          | 7.2–7.5                                                            | Final local/CI gates and deployment documentation are verified; no unresolved release blocker remains.                                                                   | **Locally Validated** — Run #57 and final owner-approved portfolio/demo risk dispositions are recorded. The scope is not production-readiness certification; this final documentation closeout remains uncommitted. |
+| Phase                                                     | Scope                                                                                                                                                                                                                      | Dependency                                                         | Acceptance criteria                                                                                                                                                      | Actual status                                                                                                                                                                                                      |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 7.0 — Repository & Worktree Reconciliation                | Establish branch, HEAD, remote, and worktree baseline; preserve unrelated local work.                                                                                                                                      | Initial prerequisite                                               | Branch and remote baseline are known; no unrelated work is overwritten; worktree state is recorded.                                                                      | Locally Validated — at closeout start, `main` and `origin/main` matched at `1207ce1`; the tracked worktree was clean and unrelated untracked files were preserved.                                                 |
+| 7.1 — Dependencies & Database Baseline                    | Review dependency manifests/lockfiles and establish a safe, repeatable database baseline.                                                                                                                                  | 7.0                                                                | Dependency state and database baseline are verified without data reset or unintended schema/data changes.                                                                | **Committed** — root/frontend dependency trees and full audits passed; lock metadata matched; migration tests cover fresh-schema, upgrade, idempotency, rollback, locking and preservation; Compose config passed. |
+| 7.2 — Full Local Quality Gate                             | Establish the local test, typecheck, lint, formatting, and coverage baseline.                                                                                                                                              | 7.1                                                                | Required local quality commands pass and measured coverage is recorded.                                                                                                  | Locally Validated — historical baseline recorded in [VALIDATION_LOG.md](./VALIDATION_LOG.md). This baseline has not been rerun as a full regression after subsequent changes.                                      |
+| 7.3 — P1 Runtime & Business Risks                         | Resolve high-impact runtime, data, and business-rule risks.                                                                                                                                                                | 7.1 and 7.2                                                        | Each approved P1 scope has verified acceptance evidence; unresolved work remains visible.                                                                                | **Committed** — SF-01 through SF-06 meet their acceptance criteria; separate accepted/deferred risks remain visible. Missing exact subphase mapping for SF-01, SF-02, and SF-06 is not a closure blocker.          |
+| 7.4 — Integration & Frontend Workflow Coverage            | Verify inventory issue/adjustment/reorder-level UI flows, full order draft-to-cancellation UI lifecycle, SF-08 paginated dropdown options, and a full-stack E2E smoke workflow.                                            | 7.2; SF-07 project ledger                                          | Inventory and orders workflows are verified, then a role-appropriate UI/API/database smoke workflow passes.                                                              | **Committed** — 7.4.1–7.4.4 have committed implementation evidence. CI Run #58 passed the focused ADMIN E2E workflow; the suite is not a complete Sales/Warehouse browser matrix.                                  |
+| 7.5 — Accessibility, Error States & Master Data Lifecycle | Close modal focus/Escape gaps, define consistent inactive-resource lifecycle, surface stale-data errors, document and verify the approved category deactivation policy, and complete final documentation/frontend cleanup. | 7.2; relevant master-data/API behavior and approved business rules | Accessible focus and Escape behavior, explicit stale-data errors, approved category/resource lifecycle rules, and verified cleanup meet their issue acceptance criteria. | **Committed** — SF-09 through SF-14 are committed; final documentation/frontend cleanup and closeout are recorded in `092d43d36d24d9c4affbbc19363b266b04bfa525`.                                                   |
+| 7.6 — Final Hardening & CI Closeout                       | Final risk review, regression gate, dependency audit, and CI/deployment closeout.                                                                                                                                          | 7.2–7.5                                                            | Final local/CI gates and deployment documentation are verified; no unresolved release blocker remains.                                                                   | **Committed** — Run #58 and final owner-approved portfolio/demo risk dispositions are recorded. The scope is not production-readiness certification.                                                               |
 
 ## Confirmed Subphase Status
 
-### Acceptance status at repository baseline `1207ce11bae9f9828fba1339d33312a4d3993f86`
+### Historical acceptance status at repository baseline `1207ce11bae9f9828fba1339d33312a4d3993f86`
+
+The following Phase 7.5/7.6 and SF-14 statuses describe the prior checkpoint
+before the final documentation closeout commit. They were subsequently
+completed and committed in `092d43d36d24d9c4affbbc19363b266b04bfa525`.
 
 - **Phase 7.1:** **Committed** — dependency/database verification passed
   without resetting databases or Docker volumes.
@@ -27,13 +31,14 @@ automatically imply that its containing phase is complete.
   Exact numbered mapping for SF-01, SF-02, and SF-06 was not established and
   does not prevent closure.
 - **Phase 7.4:** **Committed**. 7.4.1–7.4.4 have committed implementation
-  evidence. CI Run #57 passed the focused ADMIN E2E workflow; this is not a
-  complete role-based browser matrix.
-- **Phase 7.5:** **Locally Validated** — SF-09 and SF-11–SF-13 are committed;
-  final SF-14 documentation changes are locally validated but uncommitted.
-- **Phase 7.6:** **Locally Validated** — CI Run #57 passed and the project
-  owner approved the portfolio/demo risk dispositions. The final documentation
-  update remains uncommitted under the current Git restriction.
+  evidence. CI Run #57 passed the focused ADMIN E2E workflow at that
+  checkpoint; it does not represent a complete role-based browser matrix.
+- **Phase 7.5:** **Locally Validated** at this checkpoint — SF-09 and
+  SF-11–SF-13 were committed; final SF-14 documentation changes were locally
+  validated but not yet committed.
+- **Phase 7.6:** **Locally Validated** at this checkpoint — CI Run #57 had
+  passed and the project owner had approved the portfolio/demo risk
+  dispositions; the final documentation update was not yet committed.
 
 - **SF-09:** **Committed** — `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`.
 - **SF-13:** **Committed** — approved decision recorded in
@@ -43,12 +48,12 @@ automatically imply that its containing phase is complete.
 - **SF-12:** **Committed** — `b048817286c3a4fc8a1618d31b4bc6db413d7504`.
 - **SF-10:** **Committed** — inventory/order UI workflow tests and the
   full-stack ADMIN E2E workflow have committed implementation evidence; CI
-  Run #57 passed the focused ADMIN workflow. The project owner approved this
-  smoke scope; broader role-based E2E is not required for the portfolio/demo
-  closeout.
-- **SF-14:** **Locally Validated** — cross-document references and cleanup
-  findings are reconciled. This final documentation update remains
-  uncommitted under the no-commit instruction.
+  Run #57 passed the focused ADMIN workflow at that checkpoint. The project
+  owner approved this smoke scope; broader role-based E2E is not required for
+  the portfolio/demo closeout.
+- **SF-14:** **Locally Validated** at this checkpoint — cross-document
+  references and cleanup findings were reconciled, but the final
+  documentation update was not yet committed.
 
 | Subphase/work item                                                | Scope and acceptance                                                                                                                                                             | Dependency                                             | Actual status                                                                                                                                                                                    |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -68,7 +73,7 @@ automatically imply that its containing phase is complete.
 | SF-11 — Modal Lifecycle and Accessibility (7.5.1)                 | Standardize modal focus boundary/restoration, Escape policy during mutations, accessible background behavior, and keyboard tests.                                                | Shared modal foundation and 7.2.                       | **Committed** — `c55120e3da5a7cb6ca21a0de7d5e264b11536b39`.                                                                                                                                      |
 | SF-12 — Stale-Data Error Visibility (7.5.3)                       | Distinguish initial and refetch errors and clearly label retained stale list data.                                                                                               | 7.2; list-query review.                                | **Committed** — `b048817286c3a4fc8a1618d31b4bc6db413d7504`.                                                                                                                                      |
 | SF-13 — Category Deactivation Policy (7.5.4)                      | Document the approved behavior for active products in a deactivated category and verify it against the implementation and tests.                                                 | SF-09 category lifecycle decision.                     | **Committed** — decision recorded in `146092f11541430ac896db0ebc87a9fd10b6ff2b`; implementation and tests committed in `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`.                               |
-| SF-14 — Documentation and Frontend Cleanup (7.5.5)                | Complete final cross-document synchronization and closeout after reconciling implementation cleanup findings.                                                                    | Final hardening; verify all references before removal. | **Locally Validated** — cleanup findings and cross-document references are reconciled; the six-file documentation update passed final local checks and remains uncommitted.                      |
+| SF-14 — Documentation and Frontend Cleanup (7.5.5)                | Complete final cross-document synchronization and closeout after reconciling implementation cleanup findings.                                                                    | Final hardening; verify all references before removal. | **Committed** — `092d43d36d24d9c4affbbc19363b266b04bfa525`; final documentation closeout and frontend cleanup reconciliation.                                                                    |
 
 ## Phase Allocation Notes
 
@@ -83,11 +88,13 @@ low-stock filtering, pagination, and warehouse-to-inventory navigation using
 
 ## Latest Validation Reference
 
-The latest verified CI result is GitHub Actions Run #57 for commit
-`1207ce11bae9f9828fba1339d33312a4d3993f86`, available at
-https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49773245574.
-Both jobs and all reported steps succeeded on 16 December 2026. Runs #56, #55,
-and #48 remain historical evidence.
+The latest verified CI result is GitHub Actions Run #58 for commit
+`092d43d36d24d9c4affbbc19363b266b04bfa525`, available at
+https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49797382572.
+Both jobs and all reported steps succeeded on 16 December 2026. Runs #56, #57,
+#55, and #48 remain historical evidence. The first-volume initialization
+script was not executed directly in this final verification; Compose
+configuration validation and image build are separate evidence.
 
 ## Phase 7.6 Closeout Note — Historical 9 December 2026 Checkpoint
 
@@ -96,7 +103,7 @@ Backend and frontend local gates, the focused full-stack E2E workflow, Compose
 configuration, Docker image build, and container readiness validation passed.
 The exact five-document Prettier check passed, and remote CI Run #48 was the
 latest recorded CI at that historical checkpoint; it was later superseded by
-Run #57 on 16 December 2026. See
+Run #57 and then Run #58 on 16 December 2026. See
 [VALIDATION_LOG.md](./VALIDATION_LOG.md) for command-level evidence.
 
 - Explicitly verified numbered mappings are SF-04 = 7.3.2, SF-05 = 7.3.3,

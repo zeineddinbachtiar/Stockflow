@@ -718,13 +718,17 @@ Workflow definition:
 .github/workflows/ci.yml
 ```
 
-The latest successful GitHub Actions validation is Run #57 for commit
-`1207ce11bae9f9828fba1339d33312a4d3993f86` (`1207ce1`):
-https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49773245574.
-Both quality jobs and all reported steps succeeded, including the production
-dependency audit, integration tests, focused Playwright E2E, Docker Compose
-validation/image build, frontend tests with coverage, and frontend build. The
-E2E scope is one ADMIN order-lifecycle smoke workflow, not a complete
+The latest successful GitHub Actions validation is Run #58 for commit
+`092d43d36d24d9c4affbbc19363b266b04bfa525` (`092d43d`):
+https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49797382572.
+Both quality jobs and all reported steps succeeded, including the backend
+lint, formatting and TypeScript checks, application build, production
+dependency audit, integration tests, Playwright Chromium installation,
+full-stack browser E2E, Docker Compose validation and Docker image build, as
+well as frontend lint, tests with coverage, and production build. Compose
+validation and image build do not directly verify first-volume initialization;
+the Docker initialization script was not executed in this final verification.
+The E2E scope is one ADMIN order-lifecycle smoke workflow, not a complete
 Sales/Warehouse role-based browser matrix.
 
 ## Project Structure
@@ -799,16 +803,17 @@ StockFlow has an established backend API, React frontend, relational database sc
 
 The project has also passed a local full-stack ADMIN order lifecycle E2E smoke workflow using a real browser, API, and PostgreSQL database.
 
-The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI Run #57 passed.
+The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI Run #58 passed.
 
 The latest verified Git baseline is
-`1207ce11bae9f9828fba1339d33312a4d3993f86`
-(`docs: reconcile project status after closeout`), with `main` and
-`origin/main` synchronized before this documentation update. Phase 7.1
+`092d43d36d24d9c4affbbc19363b266b04bfa525`
+(`docs: finalize phase 7 project closeout`), with `main` and `origin/main`
+synchronized after the commit was pushed. Phase 7.1
 dependency/database acceptance and Phase 7.3 SF-01–SF-06 acceptance passed.
-Phase 7.5 issue acceptance and Phase 7.6 risk dispositions are recorded in the
-project status, roadmap, known-issues register, and decisions record. SF-14's
-cross-document/frontend cleanup findings are reconciled in this closeout.
+Phase 7.5 and Phase 7.6 are committed, and SF-14 is committed in
+`092d43d36d24d9c4affbbc19363b266b04bfa525`. Phase 7.5 issue acceptance and
+Phase 7.6 risk dispositions are recorded in the project status, roadmap,
+known-issues register, and decisions record.
 
 The approved portfolio/demo scope treats customer records as shared master
 data, keeps public registration for `SALES_STAFF`, and excludes invitation-only
@@ -819,10 +824,6 @@ session cleanup remains manual at current scale; database statement/lock
 timeouts and SIGINT/SIGTERM interruption tests are deferred. The single ADMIN
 browser E2E workflow is the accepted full-stack smoke scope. These decisions do
 not certify the application for multi-user organizational production use.
-
-The final documentation changes are locally validated but remain uncommitted
-because this closeout explicitly prohibits staging and committing. Therefore
-Phase 7.5 and Phase 7.6 are Locally Validated, not represented as Committed.
 
 Project progress and evidence are tracked in:
 

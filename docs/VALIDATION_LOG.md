@@ -333,7 +333,9 @@ role-based E2E coverage remain deferred separately.
 - Local branch: `main`.
 - HEAD: `17619ce36885b00d895bef27a4e6c9e5fb8865a1`.
 - `origin/main` matches HEAD.
-- The five documentation files in this closeout are local uncommitted changes.
+- At this historical checkpoint, the five documentation files in that
+  closeout were local uncommitted changes; they were subsequently committed
+  with the final closeout in `092d43d36d24d9c4affbbc19363b266b04bfa525`.
 - `gemini.md` is an untracked local file outside the requested scope.
 
 ### Remote GitHub Actions evidence
@@ -455,14 +457,14 @@ dependency audit only.
 - **Official Actions run:** https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49761968143.
 - **Historical evidence boundary:** At the time of this entry, Run #56 verified
   the committed documentation baseline at `146092f`; it did not verify the
-  follow-up correction then under review. Run #57 below supersedes it as the
-  latest CI evidence.
+  follow-up correction then under review. Run #57 below superseded it at that
+  historical checkpoint; Run #58 is the current latest CI evidence.
 
-## Final Phase 7 Documentation Closeout — 16 December 2026
+## Historical Phase 7 Documentation Closeout Checkpoint — 16 December 2026
 
 ### Git and CI baseline
 
-- Before this documentation update, branch `main` and `origin/main` matched at
+- Before that documentation update, branch `main` and `origin/main` matched at
   HEAD `1207ce11bae9f9828fba1339d33312a4d3993f86`
   (`docs: reconcile project status after closeout`); the tracked worktree was
   clean. Existing untracked files were preserved.
@@ -512,9 +514,11 @@ dependency audit only.
   subphase mapping for SF-01, SF-02, and SF-06 is not an acceptance blocker.
 - The project owner approved the portfolio/demo product and architecture risk
   dispositions recorded in [DECISIONS.md](./DECISIONS.md) on 16 December 2026.
-- Phase 7.5 and Phase 7.6 are **Locally Validated** by this closeout. The
-  current documentation edits remain uncommitted because this task prohibits
-  staging and committing; they are not described as committed.
+- At this checkpoint, Phase 7.5 and Phase 7.6 were recorded as **Locally
+  Validated** because the final documentation update had not yet been
+  committed. This was the status at that time; commit
+  `092d43d36d24d9c4affbbc19363b266b04bfa525` subsequently completed and
+  committed the final documentation/frontend cleanup and Phase 7 closeout.
 
 ### Documentation checks for this closeout
 
@@ -523,6 +527,37 @@ dependency audit only.
 - No source changes were made. Application tests, typechecks, lint, and builds
   were not rerun because this closeout changes documentation only; Run #57 is
   the verified CI evidence for the code baseline.
+
+## Post-Commit Phase 7 Documentation Reconciliation — 16 December 2026
+
+- **Commit:** `092d43d36d24d9c4affbbc19363b266b04bfa525`
+  (`docs: finalize phase 7 project closeout`).
+- **Push:** The commit was pushed to `origin/main`.
+- **GitHub Actions:** Run #58 result: `completed / success` for this commit:
+  https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49797382572.
+  Both jobs succeeded and all reported steps passed.
+- **Quality, Tests and Docker Build:** ESLint and formatting checks; test
+  TypeScript and application TypeScript checks; application build; production
+  dependency audit; integration tests; Playwright Chromium installation;
+  full-stack browser E2E; Docker Compose validation; and Docker image build.
+- **Frontend Quality, Tests and Build:** frontend ESLint; frontend tests with
+  coverage; and frontend production build.
+- No test counts or coverage percentages are inferred from the CI summary.
+  These are CI results, not application test, lint, typecheck, or build
+  commands rerun locally during this documentation work.
+- **Docker first-volume boundary:** The migration-runner tests, Docker Compose
+  configuration validation, Docker image build, and configuration inspection
+  each provide evidence for their respective scope. The Docker first-volume
+  initialization script was not executed directly in this final verification;
+  fresh-volume first-boot initialization is therefore not claimed as tested.
+- **Phase status:** Phase 7.5, Phase 7.6, and SF-14 are **Committed** in
+  `092d43d36d24d9c4affbbc19363b266b04bfa525`. Phase 7.0 and Phase 7.2 retain
+  their prior **Locally Validated** status and evidence.
+- **This post-commit documentation correction:** Documentation checks below
+  apply to the current worktree changes only; these changes remain unstaged and
+  uncommitted as required. No source code was changed.
+- `git diff --check`: **passed**.
+- `npx prettier --check README.md docs/PROJECT_STATUS.md docs/ROADMAP.md docs/KNOWN_ISSUES.md docs/VALIDATION_LOG.md`: **passed**.
 
 ## Validation Rules and Evidence Classification
 
