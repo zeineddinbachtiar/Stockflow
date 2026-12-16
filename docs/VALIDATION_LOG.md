@@ -372,6 +372,77 @@ role-based E2E coverage remain deferred separately.
 - Targeted validation is not full coverage and does not close SF-13 or all
   SF-14 acceptance criteria.
 
+---
+
+## Phase 7.6 — Latest Validation Evidence (14 December 2026)
+
+### 1. GitHub Actions CI Run #55
+
+- **Commit:** `87536f094c1596bbf108c26119a115393447041c`.
+- **URL:** https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49320929491.
+- **Backend:** 181 integration tests passed; 0 failed.
+- **Frontend:** 35 test files and 317 tests passed; 0 failed.
+- **Frontend CI coverage:** Statements 86.68%, branches 85.09%, functions
+  81.89%, lines 88.23%.
+- **CI dependency audit:** `npm audit --omit=dev` reported zero vulnerabilities.
+  This is the production-dependency audit only; CI did not perform a full
+  development-dependency audit.
+- **CI jobs:** Backend Quality, Tests and Docker Build succeeded. Frontend
+  Quality, Tests and Build succeeded.
+- **CI E2E:** One ADMIN order lifecycle passed. It covered draft creation,
+  confirmation, stock deduction, cancellation, and stock restoration. This does
+  not establish a full Sales/Warehouse role-based E2E matrix.
+- **CI Docker:** Docker Compose validation passed and the API Docker image build
+  passed.
+
+### 2. Local validation evidence
+
+The following are results from previously supplied local execution logs, not
+commands rerun during this documentation task:
+
+- Root and frontend full dependency audits reported zero vulnerabilities after
+  dependency updates.
+- Root and frontend lint passed.
+- Root application typecheck passed.
+- Root test typecheck passed.
+- Root build passed.
+- Frontend coverage run passed with 35 test files and 317 tests.
+- Frontend build passed.
+- Tracked-file Prettier checks passed across 237 tracked files.
+
+**Local frontend coverage:** Statements 86.68%, branches 84.88%, functions
+81.89%, lines 88.23%. The local 84.88% branch coverage is separate from the
+CI 85.09% branch coverage; neither result replaces the other.
+
+### 3. Historical local Docker evidence — 9 December 2026
+
+- `docker compose config --quiet` passed.
+- `docker compose build api` passed.
+- Existing PostgreSQL and API containers were healthy.
+- `/api/v1/health` and `/api/v1/ready` returned HTTP 200.
+- Readiness reported database `ok`.
+- No volume reset or destructive migration was performed.
+
+### 4. Historical dependency findings
+
+The 9 December record identified full root/frontend audit findings in
+development tooling. Dependency updates were subsequently committed in
+`2394f6c5b71397000b4f6be11260e610cb697242`. Later local full root/frontend
+audits reported zero vulnerabilities. CI Run #55 verified the production
+dependency audit only.
+
+### 5. Validation boundaries
+
+- Coverage thresholds are not currently enforced as a CI acceptance gate.
+- A passing targeted E2E scenario does not imply complete browser coverage.
+- Sales/Warehouse browser E2E coverage is not established.
+- Browser-level refresh/recovery is not separately established by the current
+  E2E scenario.
+- SIGINT/SIGTERM interruption testing has not been established.
+- Documentation-only validation does not require rerunning application tests,
+  lint, typecheck, or build.
+- No historical command is represented as rerun during this documentation task.
+
 ## Validation Rules and Evidence Classification
 
 - A targeted test result applies only to the named files, commands, and

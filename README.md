@@ -12,6 +12,7 @@ The backend uses transactional stock operations, PostgreSQL persistence, JWT aut
 - User registration and login.
 - Category, product, warehouse, and customer management.
 - Inventory management across multiple warehouses.
+- Inventory Explorer filters by warehouse, category, product, text search (product name/SKU), and low-stock status; it supports pagination and navigation from a warehouse to its inventory.
 - Stock receipts, issues, and adjustments.
 - Append-only stock movement history.
 - Order creation, updating, confirmation, and cancellation.
@@ -167,13 +168,15 @@ Configure the required environment variables:
 - `DB_NAME`
 - `DB_USER`
 - `DB_PASSWORD`
+- `DB_MIGRATION_USER`
+- `DB_MIGRATION_PASSWORD`
 - `JWT_SECRET`
 - `CORS_ALLOWED_ORIGINS`
 - `SEED_ADMIN_PASSWORD`
 - `SEED_WAREHOUSE_PASSWORD`
 - `SEED_SALES_PASSWORD`
 
-Use strong, unique passwords. The PostgreSQL administrator password must be different from the application database password.
+Use strong, unique passwords. PostgreSQL uses three distinct roles: the administrator, the runtime application user (`DB_USER` / `DB_PASSWORD`), and the migration user (`DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD`). The runtime role is not the migration owner and does not apply schema changes. The administrator password must be different from the runtime application password.
 
 Generate a JWT secret locally:
 
@@ -195,7 +198,7 @@ docker compose config --quiet
 docker compose up --build -d
 ```
 
-For a new PostgreSQL volume, the initialization script applies every migration in version order. Existing volumes are not changed by Docker initialization.
+For a newly initialized PostgreSQL volume, the initialization script applies every migration in version order. Existing volumes do not rerun the initialization script, so apply pending migrations explicitly.
 
 After adding a migration or upgrading an existing database, run the migration command explicitly:
 
@@ -215,13 +218,15 @@ The API and PostgreSQL containers should report healthy status.
 
 ### 6. Seed demo data
 
-Configure the three `SEED_*_PASSWORD` variables in `.env`, then run:
+Configure the three `SEED_*_PASSWORD` variables in `.env`, then explicitly opt in to a one-time development seed:
 
 ```bash
-docker compose --profile tools run --rm seed
+docker compose --profile tools run --rm \
+  -e NODE_ENV=development \
+  -e ALLOW_DEMO_SEED=true seed
 ```
 
-Seeding creates demo users and sample master data, inventory balances, and opening stock movements. Existing inventory quantities are not overwritten in the normal development seed operation.
+The Docker seed service defaults to `NODE_ENV=production` and `ALLOW_DEMO_SEED=false`, so running it without these overrides is not a valid development seeding command. Demo seeding is for local development only; never enable it in production. Seeding creates demo users and sample master data, inventory balances, and opening stock movements. Existing inventory quantities are not overwritten in the normal development seed operation.
 
 Demo account emails:
 
@@ -276,11 +281,11 @@ Apply all pending migrations explicitly:
 npm run db:migrate
 ```
 
-The runner applies all migrations on an empty database, applies only version 002 when version 001 is recorded, and makes no schema changes when version 002 is already recorded.
-
-It does not erase existing data. A populated database without migration history is refused for manual inspection rather than guessed. The API never runs migrations automatically at startup.
+The runner discovers and applies all pending migrations. Migration versions must be contiguous and start at `001`; versions already recorded as applied are skipped. A PostgreSQL advisory lock serializes concurrent runners, and each migration runs in its own transaction. The runner preserves existing data and rejects a populated schema without migration history rather than guessing its version. The API never runs migrations automatically at startup.
 
 ### 4. Seed demo data
+
+Local `npm run seed` also requires the explicit development-only opt-in. Set `NODE_ENV=development` and `ALLOW_DEMO_SEED=true` in the root `.env` for this one-time action. Never enable demo seeding in production.
 
 ```bash
 npm run seed
@@ -404,11 +409,9 @@ Content-Type: application/json
 }
 ```
 
-A successful refresh rotates the refresh token and returns a new authentication result.
+A successful refresh atomically rotates the refresh token and returns a new authentication result. Refresh tokens are cryptographically generated, one-time use, and stored as hashes in PostgreSQL rather than as plaintext values.
 
-Refresh tokens are stored as hashes in PostgreSQL rather than as plaintext values.
-
-The current refresh-session expiration is a 30-day idle window that is extended after a successful refresh. An absolute maximum session lifetime and refresh-token reuse-family revocation are not currently implemented.
+Sessions expire after 30 days of inactivity; a successful refresh extends this idle expiration. Sessions also have an absolute lifetime of 90 days. Reuse of a previously consumed refresh token revokes only its corresponding session. An unknown token does not revoke unrelated sessions.
 
 #### Logout
 
@@ -425,9 +428,26 @@ Content-Type: application/json
 }
 ```
 
-Logout is idempotent. Unknown or already-revoked refresh tokens do not reveal whether a session previously existed.
+Logout is idempotent and revokes the current session. Unknown or already-revoked refresh tokens do not reveal whether a session previously existed.
 
 The frontend currently stores authentication data in `sessionStorage`. Because browser JavaScript can access this storage, preventing cross-site scripting vulnerabilities remains important.
+
+#### Authentication session cleanup
+
+The cleanup command is manually invoked; the repository does not configure a scheduled cleanup job. Build the project first because the command runs the compiled script under `dist`:
+
+```bash
+npm run build
+npm run auth-sessions:cleanup
+```
+
+The command defaults to dry-run. Use `--execute` to delete records:
+
+```bash
+npm run auth-sessions:cleanup -- --execute
+```
+
+The default batch size is 100 (maximum 250), and the default maximum is 10 batches per invocation (maximum 1,000). Expired sessions become eligible 30 days after their effective expiry, the earlier of idle and absolute expiration. Revoked sessions become eligible 90 days after revocation. Refresh-token history is removed by the session foreign-key cascade.
 
 ## API Modules
 
@@ -567,22 +587,23 @@ npm run build
 
 ## Available Backend npm Scripts
 
-| Command                  | Description                                       |
-| ------------------------ | ------------------------------------------------- |
-| `npm run dev`            | Start backend development server with watch mode  |
-| `npm run build`          | Compile backend TypeScript                        |
-| `npm start`              | Start compiled production application             |
-| `npm run seed`           | Seed demo data                                    |
-| `npm run db:migrate`     | Apply pending database migrations explicitly      |
-| `npm test`               | Bootstrap test database and run integration tests |
-| `npm run test:db:setup`  | Prepare or verify isolated test database          |
-| `npm run test:e2e`       | Run the Playwright full-stack E2E workflow        |
-| `npm run typecheck`      | Check application TypeScript                      |
-| `npm run test:typecheck` | Check test TypeScript                             |
-| `npm run lint`           | Run ESLint                                        |
-| `npm run lint:fix`       | Automatically fix supported ESLint issues         |
-| `npm run format`         | Format project files with Prettier                |
-| `npm run format:check`   | Verify Prettier formatting                        |
+| Command                         | Description                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run dev`                   | Start backend development server with watch mode                                   |
+| `npm run build`                 | Compile backend TypeScript                                                         |
+| `npm start`                     | Start compiled production application                                              |
+| `npm run seed`                  | Seed demo data                                                                     |
+| `npm run db:migrate`            | Apply pending database migrations explicitly                                       |
+| `npm run auth-sessions:cleanup` | Manually inspect or clean up eligible authentication sessions (dry-run by default) |
+| `npm test`                      | Bootstrap test database and run integration tests                                  |
+| `npm run test:db:setup`         | Prepare or verify isolated test database                                           |
+| `npm run test:e2e`              | Run the Playwright full-stack E2E workflow                                         |
+| `npm run typecheck`             | Check application TypeScript                                                       |
+| `npm run test:typecheck`        | Check test TypeScript                                                              |
+| `npm run lint`                  | Run ESLint                                                                         |
+| `npm run lint:fix`              | Automatically fix supported ESLint issues                                          |
+| `npm run format`                | Format project files with Prettier                                                 |
+| `npm run format:check`          | Verify Prettier formatting                                                         |
 
 ## Available Frontend npm Scripts
 
@@ -608,9 +629,12 @@ Security controls implemented in StockFlow include:
 - CORS origin allowlist.
 - Helmet security headers.
 - Login rate limiting: 10 requests per IP per 15 minutes.
+- Refresh rate limiting: 30 requests per IP per 15 minutes.
 - Registration rate limiting: 5 requests per IP per hour.
-- Refresh token hashing and rotation.
+- Cryptographically generated refresh tokens stored as hashes, with atomic one-time rotation.
 - Persistent authentication sessions with revocation.
+- Refresh-token replay revokes only the corresponding session; unknown tokens do not revoke unrelated sessions.
+- A 30-day idle expiration extended on successful refresh and a 90-day absolute session lifetime.
 - Explicit trusted reverse-proxy hop configuration.
 - Centralized error handling.
 - Request IDs and structured logging.
@@ -622,12 +646,10 @@ Current security and operational limitations include:
 - Public registration is enabled and creates `SALES_STAFF` accounts.
 - Customer records do not have per-sales-user ownership restrictions.
 - No complete administrator-facing user-management API is available.
-- Refresh tokens are rotated, but reuse detection that revokes the active session family is not implemented.
-- Refresh sessions have a sliding 30-day idle expiration, without a separate absolute maximum lifetime.
 - Browser authentication data is stored in JavaScript-accessible `sessionStorage`.
 - The default rate limiter uses an in-memory store. A shared store such as Redis is required for consistent rate limiting across multiple application instances.
 
-These limitations should be reviewed before using StockFlow in an organization with strict user isolation, centralized account administration, or extended session-security requirements.
+Refresh-session hardening does not resolve the listed user-management, sales-user ownership, or browser-storage limitations. These limitations should be reviewed before using StockFlow in an organization with strict user isolation, centralized account administration, or extended session-security requirements.
 
 Production deployments must configure HTTPS, secure secret management, correct reverse-proxy settings, actual frontend origins, and an appropriate user onboarding policy.
 
@@ -696,9 +718,9 @@ Workflow definition:
 .github/workflows/ci.yml
 ```
 
-The latest recorded GitHub Actions validation is StockFlow CI run #48 for
-commit `17619ce36885b00d895bef27a4e6c9e5fb8865a1`:
-https://github.com/zeineddinbachtiar/Stockflow/actions/runs/48112213085.
+The latest successful GitHub Actions validation is Run #55 for commit
+`87536f094c1596bbf108c26119a115393447041c` (`87536f0`):
+https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49320929491.
 Both quality jobs succeeded, including the Playwright browser E2E step in the
 backend/Docker job. The E2E coverage remains one ADMIN order-lifecycle smoke
 workflow, not a complete Sales/Warehouse role-based E2E matrix.
@@ -775,13 +797,18 @@ StockFlow has an established backend API, React frontend, relational database sc
 
 The project has also passed a local full-stack ADMIN order lifecycle E2E smoke workflow using a real browser, API, and PostgreSQL database.
 
-The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI run #48 passed.
+The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI run #55 passed.
 
-Outstanding work includes SF-13 category deactivation policy, SF-14's remaining
-documentation/frontend cleanup acceptance criteria, user access governance,
-refresh-session hardening, and final CI/release readiness. SF-09, SF-11, and
-SF-12 are committed. The focused E2E workflow remains one ADMIN flow rather
-than a complete role-based matrix. Security follow-up remains open.
+SF-13 category deactivation policy has been approved, recorded in
+`docs/DECISIONS.md`, and validated against the implementation and integration
+tests. The SF-13 decision record remains part of the uncommitted documentation
+closeout and is not committed. SF-14 implementation cleanup findings have been
+addressed or reconciled. Remaining work is final cross-document review,
+documentation validation and commit, followed by post-commit CI verification.
+SF-09, SF-10, SF-11, and SF-12 are committed. Security follow-ups, including
+user access governance and customer ownership boundaries, remain outstanding.
+E2E currently covers one ADMIN workflow, not a complete role-based matrix.
+Phase 7.5 and Phase 7.6 remain in progress.
 
 Project progress and evidence are tracked in:
 

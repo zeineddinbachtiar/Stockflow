@@ -1,73 +1,67 @@
-# React + TypeScript + Vite
+# StockFlow Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The StockFlow frontend provides authenticated interfaces for inventory, products, categories, warehouses, stock movements, customers, and orders. It is a React 19 and TypeScript single-page application built with Vite. React Router handles client-side routes, TanStack Query manages server state, and Tailwind CSS provides styling.
 
-Currently, two official plugins are available:
+Authentication is managed through an authentication context and protected routes. The frontend stores its authentication session in `sessionStorage`, which is accessible to JavaScript. API requests use the base URL configured by `VITE_API_BASE_URL`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The backend API must be running and reachable at that URL for the application to load data and perform operations. The default API base URL is `http://localhost:3000/api/v1`.
 
-## React Compiler
+## Setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+From the `frontend` directory, install dependencies:
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(["dist"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-]);
+```bash
+npm ci
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Copy `.env.example` to `.env.local` and adjust the API URL if needed:
 
-```js
-// eslint.config.js
-import reactX from "eslint-plugin-react-x";
-import reactDom from "eslint-plugin-react-dom";
-
-export default defineConfig([
-  globalIgnores(["dist"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs["recommended-typescript"],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-]);
+```powershell
+Copy-Item .env.example .env.local
 ```
+
+The default value is:
+
+```env
+VITE_API_BASE_URL=http://localhost:3000/api/v1
+```
+
+Start the Vite development server:
+
+```bash
+npm run dev
+```
+
+## Routes
+
+All routes except `/login` require authentication. Route-level role restrictions and additional operation permissions are:
+
+| Route              | Access                     |
+| ------------------ | -------------------------- |
+| `/login`           | Public login page          |
+| `/`                | Authenticated users        |
+| `/products`        | Authenticated users        |
+| `/categories`      | Authenticated users        |
+| `/categories/:id`  | Authenticated users        |
+| `/warehouses`      | Authenticated users        |
+| `/inventory`       | Authenticated users        |
+| `/stock-movements` | `ADMIN`, `WAREHOUSE_STAFF` |
+| `/customers`       | `ADMIN`, `SALES_STAFF`     |
+| `/orders`          | Authenticated users        |
+
+No additional role guard is configured for the other protected routes; they require authentication, and further operation permissions are enforced by the application and API.
+
+## Scripts
+
+Run these commands from the `frontend` directory:
+
+| Command                 | Description                                      |
+| ----------------------- | ------------------------------------------------ |
+| `npm run dev`           | Start the Vite development server                |
+| `npm run lint`          | Run ESLint                                       |
+| `npm test`              | Run tests with Vitest                            |
+| `npm run test:coverage` | Run Vitest with coverage reporting               |
+| `npm run build`         | Type-check and build the frontend for production |
+| `npm run preview`       | Preview the production build locally             |
+
+Frontend tests use Vitest, Testing Library, and MSW.

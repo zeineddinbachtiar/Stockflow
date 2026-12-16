@@ -4,31 +4,28 @@
 
 StockFlow is a warehouse and inventory management application with a REST API,
 PostgreSQL persistence, authentication and authorization, product and category
-master data, orders, stock movements, and a React frontend.
+management, warehouse management, inventory balances and stock operations,
+stock movement history, customer and order workflows, and a React frontend.
 
-The project has completed the main Phase 7.3 runtime and business improvements
-and the three initial Phase 7.4 workstreams: inventory UI workflow testing,
-order UI workflow testing, and paginated dropdown options.
+The implementation scope includes an Inventory Explorer with warehouse,
+category, product, text-search, low-stock, pagination, and warehouse-navigation
+filters. It also includes role-based access control, authentication sessions,
+refresh-token rotation, Docker Compose deployment, and migration tooling.
 
-Phase 7.4.4 — Full-stack E2E Smoke Workflow has also passed local Windows
-validation using a real browser, API, and PostgreSQL test database. The
-workflow verifies an ADMIN order lifecycle from draft creation through
-confirmation and cancellation, including stock restoration.
-
-HEAD is `17619ce36885b00d895bef27a4e6c9e5fb8865a1` on local `main`, matching
-`origin/main`. The current focus is documentation closeout after successful
-local Docker validation and GitHub Actions CI run #48.
+The latest verified repository commit is
+`87536f094c1596bbf108c26119a115393447041c` (`87536f0`). The latest successful
+CI result is GitHub Actions Run #55 on 14 December 2026.
 
 ## Repository and Worktree Notes
 
-- Branch: `main`; HEAD and `origin/main`: `17619ce36885b00d895bef27a4e6c9e5fb8865a1`.
-- The five documentation files in this closeout are local uncommitted changes.
-- `gemini.md` is an untracked local file outside this documentation scope.
-- The current E2E hardening changes cover:
+- The current local Git state must be verified separately; this document does
+  not claim that the local worktree is clean or synchronized.
+- Branch and worktree reconciliation is reported by Git rather than inferred
+  from repository documentation.
+- The committed E2E workflow implementation and its hardening include:
   - `scripts/windows-job-host.ps1`
   - `scripts/run-e2e.mjs`
   - `playwright.config.ts`
-- These latest changes remain subject to final review and commit.
 - Existing project decisions in `docs/DECISIONS.md` must be preserved.
 - Do not reset database volumes or remove historical test fixtures as part
   of this work.
@@ -44,20 +41,27 @@ local Docker validation and GitHub Actions CI run #48.
 | SF-05 — API Refresh/Retry Error Propagation    | Committed | `fb732544a98adb8bf3f8b1f697e954e5dc63fcf7` | `test(auth): cover refresh and retry error propagation`       |
 | SF-06 — OpenAPI Parity                         | Committed | `960372bff0ca76a3cc09df7fd949e045f35e9f11` | `docs(api): align OpenAPI authentication contracts`           |
 | SF-07 — Project Progress Ledger                | Committed | `54ca8d041de007f85274ed27c30b5328a17d28ed` | `docs(project): add recovery roadmap and progress ledger`     |
-| SF-08 / Phase 7.4.3 — Dropdown Option Fetching | Committed | `297551bbbe33a9a32782c101549f9e2790350d24` | `feat(ui): support paginated dropdown options`                |     |     |
+| SF-08 / Phase 7.4.3 — Dropdown Option Fetching | Committed | `297551bbbe33a9a32782c101549f9e2790350d24` | `feat(ui): support paginated dropdown options`                |
 | Phase 7.4.1 — Inventory UI Workflow Testing    | Committed | `7a7b513735dcd3dc0b74b3ff9f4781d0988906db` | `test(inventory): strengthen inventory UI workflow coverage`  |
 | Phase 7.4.2 — Orders UI Workflow Testing       | Committed | `93f7566045fb493133031133f26e8e3a2246466e` | `fix(orders): harden order workflow and inventory updates`    |
+| Inventory Explorer                             | Committed | `22d5213ae0c5ef5f8f4b2d296ffc5a80afb46345` | Inventory cross-entity filters and warehouse navigation       |
+| SF-09 — Master-Data Lifecycle                  | Committed | `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4` | Product, warehouse, and category lifecycle behavior           |
+| SF-10 — Operational Workflow Tests             | Committed | `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2` | Full-stack ADMIN E2E workflow                                 |
+| SF-11 — Modal Lifecycle and Accessibility      | Committed | `c55120e3da5a7cb6ca21a0de7d5e264b11536b39` | Shared modal lifecycle and accessibility                      |
+| SF-12 — Stale-Data Error Visibility            | Committed | `b048817286c3a4fc8a1618d31b4bc6db413d7504` | Initial and retained-data error handling                      |
+| Authentication session hardening               | Committed | `bc7fe48aa186988e946fc1620e671e42ec75c612` | Auth session lifecycle, cleanup, and hardening                |
+| Dependency and formatting maintenance          | Committed | `2394f6c5b71397000b4f6be11260e610cb697242` | Dependency audit and formatting maintenance                   |
 
 ## Active Phase and Next Action
 
-- **Phase 7.4.4 — Full-stack E2E Smoke Workflow:**
-  Locally validated on Windows. The latest run passed one browser-based
-  workflow against the real API and PostgreSQL database.
-- **Current closeout:** Environment isolation, process cleanup verification,
-  trace-on-failure configuration, and documentation synchronization.
-- **Remaining Phase 7.5 work:** SF-13 requires a business decision and SF-14
-  has remaining documentation/frontend cleanup acceptance criteria. SF-09,
-  SF-11, and SF-12 are committed; Phase 7.6 remains the active closeout phase.
+- **Phase 7.3:** remains in progress until broader phase acceptance has been
+  formally established.
+- **Phase 7.4:** committed. Inventory, order, dropdown, and focused full-stack
+  ADMIN E2E workflow implementation is recorded.
+- **Phase 7.5:** remains in progress pending complete documentation closeout.
+  SF-13 is locally validated, not committed.
+- **Phase 7.6:** remains in progress pending the final documentation commit
+  and subsequent CI verification.
 
 See [ROADMAP.md](./ROADMAP.md) for phase dependencies and acceptance
 criteria, and [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) for the SF-01–SF-14
@@ -73,66 +77,66 @@ issue register.
   role-based E2E matrix.
 - **SF-11 (P2):** Committed in `c55120e3da5a7cb6ca21a0de7d5e264b11536b39`.
 - **SF-12 (P2):** Committed in `b048817286c3a4fc8a1618d31b4bc6db413d7504`.
-- **SF-13 (P2):** Implementation exists, but the business policy is unresolved
-  because no acceptance decision is recorded in `docs/DECISIONS.md`.
-- **SF-14 (P3):** HEAD includes frontend/category cleanup and this README
-  closeout, but the full original cleanup acceptance criteria remain open.
-- **Security follow-up:** Public registration, customer ownership boundaries,
-  user administration, and refresh-session hardening require separate
-  business and security decisions.
-- **Phase 7.6:** CI Run #48 succeeded for HEAD, and local Docker Compose/API
-  validation passed. Development dependency findings, limited E2E scope, and
-  SF-13/SF-14 follow-up remain visible; this is not a production-readiness
-  declaration.
+- **SF-13 (P2):** The category deactivation decision is locally validated and
+  recorded in the current documentation change; it is not committed.
+- **SF-14 (P3):** Original frontend/source cleanup findings have been addressed
+  or reconciled. The current work is final documentation closeout; SF-14 remains
+  In Progress until the full documentation set is committed and verified. The
+  current README updates are uncommitted working-tree changes.
+- **Security follow-up:** Public registration creates `SALES_STAFF`;
+  invitation-only registration is not implemented.
+- No complete administrator-facing user-management API is established.
+- Customer ownership boundaries between sales users are not implemented.
+- Tokens remain in JavaScript-accessible `sessionStorage`, retaining XSS exposure.
+- Registration can reveal duplicate-email existence through a distinct conflict
+  response.
+- Rate limiting uses an in-memory store; multi-instance deployment requires
+  shared storage.
+- Authentication-session cleanup has no built-in scheduler.
+- Explicit PostgreSQL `statement_timeout` and `lock_timeout` remain an
+  operational review item.
+- Order price snapshot behavior remains a business-policy question.
+- The E2E browser suite covers one ADMIN order lifecycle, not a full
+  role-based matrix.
+- SIGINT/SIGTERM runtime interruption remains unverified.
+- Test infrastructure complexity remains a deferred maintainability
+  consideration.
 
-## Phase 7.6 Closeout Evidence
+## Latest Validation Evidence
 
-- Backend: CI Run #48 passed ESLint, Prettier, TypeScript checks, build,
-  production dependency audit, integration tests, Playwright E2E, Compose
-  validation, and Docker image build.
-- Frontend: lint, 305/305 tests with coverage, and build passed. Coverage was
-  85.45% statements, 85.28% branches, 80.13% functions, and 87.05% lines.
-- E2E: the actual runner passed 1/1 ADMIN order lifecycle test with isolated
-  schema creation/removal, API/frontend readiness, and Windows process
-  containment.
-- Compose configuration and `docker compose build api` passed. Existing
-  PostgreSQL and API containers were healthy; `/api/v1/health` and
-  `/api/v1/ready` returned HTTP 200 with database `ok`.
-- Root production audit reported zero vulnerabilities. Full root/frontend
-  audits reported 1 critical and 9 moderate development-tree findings in
-  ESLint/typescript-eslint/minimatch/cross-spawn tooling. No dependency was
-  upgraded or automatically fixed.
-- GitHub Actions Run #48 passed both `Quality, Tests and Docker Build` and
-  `Frontend Quality, Tests and Build`: https://github.com/zeineddinbachtiar/Stockflow/actions/runs/48112213085.
+### CI evidence — Run #55
+
+- CI URL:
+  https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49320929491
+- Commit: `87536f094c1596bbf108c26119a115393447041c` (`87536f0`).
+- Backend: 181 integration tests passed, 0 failed.
+- Frontend: 35 test files and 317 tests passed, 0 failed.
+- CI coverage: statements 86.68%, branches 85.09%, functions 81.89%, lines
+  88.23%.
+- Both CI quality jobs and the Docker/API build passed.
+- The CI production audit reported zero vulnerabilities.
+- The focused ADMIN E2E workflow passed.
+
+### Local evidence
+
+- Previously supplied local logs reported full root/frontend lint,
+  typecheck/test-typecheck/build, and frontend 317-test coverage passes.
+- Local frontend coverage: statements 86.68%, branches 84.88%, functions
+  81.89%, lines 88.23%.
+- Later full root/frontend audits reported zero vulnerabilities after dependency
+  updates.
+- Tracked-file Prettier checks passed across 237 tracked files.
+
+Successful CI and targeted tests do not amount to a general production-
+readiness certification.
 
 ## Last-Known-Green Validation
 
-Latest recorded E2E validation: CI Run #48 for
-`17619ce36885b00d895bef27a4e6c9e5fb8865a1`; the local Docker validation is
-also recorded in [VALIDATION_LOG.md](./VALIDATION_LOG.md).
+The latest verified CI result is Run #55 for commit
+`87536f094c1596bbf108c26119a115393447041c`
+(https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49320929491).
+It passed both CI quality jobs and the focused one-scenario ADMIN E2E workflow.
 
-Command:
-
-```bash
-npm run test:e2e -- --workers=1
-```
-
-Results:
-
-- Windows Job Object containment initialized successfully.
-- Frontend environment isolation check passed.
-- Database guard confirmed `stockflow_test_db`.
-- Per-run E2E schema was created and migrations 001 and 002 applied.
-- Demo seed completed.
-- API and frontend readiness checks passed.
-- Playwright reported **1 test passed**.
-- The isolated schema was removed after the test.
-- A subsequent PostgreSQL query confirmed the schema no longer existed.
-- No listeners remained on ports 3301 and 5181.
-- No matching E2E/API/frontend Node.js processes were found.
-
-This is a targeted E2E validation, not a full backend/frontend regression
-run. SIGINT/SIGTERM runtime interruption has not been independently tested.
-
-Historical Phase 7.2 test and coverage figures remain a baseline only.
-They must not be presented as results of a current full regression run.
+Historical local Docker validation and Run #48 remain recorded in
+[VALIDATION_LOG.md](./VALIDATION_LOG.md). Historical Phase 7.2 test and
+coverage figures remain baselines, not results of a current full regression run.

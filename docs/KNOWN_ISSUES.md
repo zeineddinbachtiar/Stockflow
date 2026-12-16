@@ -107,13 +107,15 @@ For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Rec
 - **Current implementation — Inventory:** Inventory page and operation dialog tests now cover receipt, issue, positive/negative adjustment, reorder-level updates, mutation refresh, relevant role permissions, validation, pending submission, and API/insufficient-stock errors. The targeted run passed 22 tests across the two test files; the implementation was committed in `7a7b513735dcd3dc0b74b3ff9f4781d0988906db`.
 - **Current implementation — Orders:** Orders page and form tests now cover draft creation/editing, confirmation, cancellation, relevant stock-query invalidation, role behavior, inactive-product confirmation rejection, validation, pending submission, and error states. The targeted run passed 18 tests across the two test files; the implementation was committed in `93f7566045fb493133031133f26e8e3a2246466e`.
 - **Current implementation — Full-stack E2E:** `tests/e2e/orders-workflow.spec.ts` exercises one ADMIN browser workflow using the real frontend, API, and PostgreSQL test database. It creates a draft order, confirms it, verifies stock reduction, cancels it, and verifies stock restoration and stock movement records. The test does not establish a complete role-based E2E matrix.
-- **Latest E2E validation:** On 24 November 2026, `npm run test:e2e -- --workers=1` reported **1 test passed** on Windows. The runner verified `stockflow_test_db`, created a unique schema, applied migrations, seeded fixtures, started the API and frontend, and removed the schema after the test. A separate PostgreSQL query confirmed that the schema no longer existed. No listeners remained on ports 3301 and 5181, and no matching E2E/API/frontend Node.js processes were found.
+- **Committed implementation:** The full-stack E2E workflow is committed in `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2`. Later hardening and validation are also committed.
+- **CI validation:** GitHub Actions CI Run #55 succeeded; see https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49320929491. It validates one ADMIN order lifecycle: draft creation, confirmation, stock deduction, cancellation, and stock restoration.
+- **Local Windows E2E validation — 24 November 2026:** `npm run test:e2e -- --workers=1` reported **1 test passed**. The runner verified `stockflow_test_db`, created a unique schema, applied migrations, seeded fixtures, started the API and frontend, and removed the schema after the test. A separate PostgreSQL query confirmed that the schema no longer existed. No listeners remained on ports 3301 and 5181, and no matching E2E/API/frontend Node.js processes were found.
 - **Runner hardening:** Windows Job Object containment, frontend environment isolation, per-run schema ownership, and post-run cleanup are included in the locally validated runner. The frontend environment isolation probe passed before database provisioning. Playwright trace is configured to be retained on failure.
 - **Evidence:** [InventoryPage tests](../frontend/src/pages/InventoryPage.test.tsx), [InventoryOperationDialog tests](../frontend/src/features/inventory/InventoryOperationDialog.test.tsx), [OrdersPage tests](../frontend/src/pages/OrdersPage.test.tsx), [OrderFormDialog tests](../frontend/src/features/orders/OrderFormDialog.test.tsx), [E2E workflow](../tests/e2e/orders-workflow.spec.ts), [E2E runner](../scripts/run-e2e.mjs), [Windows process-tree helper](../scripts/process-tree.mjs), [Windows Job Object host](../scripts/windows-job-host.ps1), and [Windows native helper](../scripts/windows-job-native.cs).
 - **Remaining limitations:** Only one ADMIN E2E workflow is covered. Sales/warehouse role workflows, insufficient-stock E2E behavior, login refresh/recovery through the browser, and SIGINT/SIGTERM runtime interruption are not established by this E2E scenario. CI confirms this same focused workflow, not a role-based matrix.
 - **Impact:** Operational UI or integration regressions can escape coverage outside the tested flows; targeted E2E evidence is not full coverage.
 - **Acceptance:** Keep the focused inventory and order UI workflows; retain the full-stack ADMIN smoke workflow; verify environment and database isolation; keep cleanup bounded and safe; and document the limits of the single E2E scenario. Additional role-specific E2E cases should be added only when they cover integration risks not already protected by backend integration and frontend tests.
-- **Status:** **Locally Validated** — 7.4.1 and 7.4.2 are committed; 7.4.4 is supported by local evidence and CI Run #48. The full role-based E2E matrix remains open.
+- **Status:** **Committed** — 7.4.1 and 7.4.2 are committed, and 7.4.4 is committed and CI-validated by Run #55 in implementation commit `aa2cdd6dfee295ad25abaa1e1391d9d97643c8e2`. This is a focused ADMIN workflow, not a complete Sales/Warehouse role-based E2E matrix. Additional role-specific scenarios should be driven by uncovered integration risks rather than represented as a failed or incomplete implementation.
 
 ## SF-11 — Modal Lifecycle and Accessibility Gaps
 
@@ -137,28 +139,32 @@ For SF-09 through SF-14, initial findings are from _StockFlow Source Audit & Rec
 - **Acceptance:** Distinguish initial-load and background/refetch errors, show an explicit stale-data warning when prior data is retained, and avoid presenting prior-page/filter results as current without clear indication.
 - **Status:** **Committed** — `b048817286c3a4fc8a1618d31b4bc6db413d7504`.
 
-## SF-13 — Category Deactivation Policy with Active Products Is Undefined
+## SF-13 — Category Deactivation Policy with Active Products
 
 - **Priority:** P2.
-- **Problem:** The business rule for deactivating a category that contains active products is undefined.
+- **Problem:** The business rule for deactivating a category that contains active products was unresolved.
 - **Initial audit finding:** Active products in inactive categories remained usable in orders; order confirmation validated product status but not category status.
-- **Current implementation:** Commit `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4` and its tests preserve active products when their category is deactivated, reject new assignments to inactive categories, and allow reassignment to an active category. `docs/DECISIONS.md` records no approved business policy for whether this behavior is the final product rule.
-- **Evidence:** [category service](../src/services/category.service.ts), [category repository](../src/repositories/category.repositories.ts), [product service](../src/services/product.service.ts), and [order service](../src/services/order.service.ts).
-- **Impact:** The category's inactive status does not prevent an already associated active product from being selected or confirmed in an order. Changing this behavior without a decision could unexpectedly block transactions or alter related products.
-- **Acceptance:** Decide and document whether category deactivation is blocked while active products exist, archives related products, or only removes the category from new selections; then implement and test the chosen rule without assuming cascade behavior.
-- **Status:** **Unresolved** — implementation exists, but acceptance is not proven because no business decision is recorded in [DECISIONS.md](./DECISIONS.md).
+- **Approved policy:** A category may be deactivated even when it contains active products. Deactivation does not cascade to products, remove category associations, or block existing active products from normal order and transaction operations.
+- **Assignment rules:** New products cannot use an inactive category, existing products cannot be reassigned to an inactive category, existing products may retain their current category while being edited, and existing products may be moved to an active category.
+- **Reactivation rules:** An inactive product cannot be reactivated until its category is active. Reactivating a category does not automatically reactivate its inactive products.
+- **Evidence:** [category service](../src/services/category.service.ts), [category repository](../src/repositories/category.repositories.ts), [product service](../src/services/product.service.ts), [order service](../src/services/order.service.ts), [master-data integration tests](../tests/integration/master-data.test.ts), and [product lifecycle integration tests](../tests/integration/product-lifecycle.test.ts). The implementation behavior is committed in `56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`; the approved policy record is being added in the current documentation change.
+- **Impact:** Category deactivation removes the category from new product assignment without disrupting existing products or historical and ongoing operational workflows.
+- **Acceptance:** Preserve independent category and product lifecycles, reject inactive-category assignment, preserve existing associations and active-product eligibility, and require category reactivation before inactive-product reactivation.
+- **Status:** **Locally Validated** — the approved policy record has been checked against the implementation and supporting integration tests. The implementation and tests are committed; the documentation decision record remains uncommitted until the documentation closeout commit.
 
 ## SF-14 — Documentation and Frontend Cleanup
 
 - **Priority:** P3.
 - **Problem:** Project and frontend documentation/metadata and small cleanup items remain inconsistent or incomplete.
 - **Initial audit finding:** The audit identified incomplete root/frontend README coverage, stale authentication documentation, generic `frontend/index.html` language/title, apparently unused assets, duplicate comments, and potentially duplicated test-database migration verification.
-- **Current implementation:** HEAD `17619ce36885b00d895bef27a4e6c9e5fb8865a1` includes frontend favicon/category documentation cleanup, and this closeout updates the root README's CI/E2E claims. The frontend README remains the Vite template, authentication guidance and frontend metadata remain incomplete, and the asset/comment/test-setup findings still require separate verification.
-- **Additional documentation concern:** The README previously contained stale statements that Playwright E2E was not run in GitHub Actions. Those claims are corrected against the workflow and CI run #48; the E2E scope remains one ADMIN smoke workflow.
-- **Evidence:** [root README](../README.md), [frontend README](../frontend/README.md), [frontend HTML entry](../frontend/index.html), [frontend assets](../frontend/src/assets), [test DB setup](../scripts/setup-test-db.mjs), and [CI workflow](../.github/workflows/ci.yml).
-- **Impact:** Contributors may follow generic or incomplete setup/auth guidance; browser metadata may not identify the application; project status may overstate CI coverage; unverified cleanup could remove referenced assets or useful checks.
-- **Acceptance:** Complete the root and frontend README content (including actual auth/session behavior), set accurate frontend language/title, align CI claims with actual workflow coverage, verify asset/comment references before removing anything, and retain only necessary test-database verification. Validate cleanup without changing runtime behavior.
-- **Status:** **In Progress** — HEAD `17619ce36885b00d895bef27a4e6c9e5fb8865a1` contains the frontend/category cleanup commit, and this closeout aligns README and status records. Other original cleanup acceptance criteria remain open; SF-14 is not complete.
+- **Verified frontend metadata:** [frontend/index.html](../frontend/index.html) has `lang="en"`, the StockFlow title and application meta description, and `/favicon.svg`; [frontend/public/favicon.svg](../frontend/public/favicon.svg) exists.
+- **Verified starter cleanup:** Vite starter assets and unused starter components were removed in commit `e41ba47737f0caebc6f69d7863f7ff4c9ad0b991`. There is no current `frontend/src/assets/` folder.
+- **Verified comments:** The source comment audit did not identify redundant or obsolete comments that justify removal. Similar comments in separate code paths do not constitute duplicates by themselves.
+- **Verified test setup:** [scripts/setup-test-db.mjs](../scripts/setup-test-db.mjs) verifies and prepares the dedicated integration test database and migration history. [scripts/run-e2e.mjs](../scripts/run-e2e.mjs) creates and validates an isolated per-run E2E schema. These checks serve different purposes and must both remain.
+- **P0 accessibility and error handling:** [AppLayout](../frontend/src/components/layout/AppLayout.tsx) includes the skip link, [global styles](../frontend/src/index.css) include explicit `:focus-visible` behavior, SF-11 provides shared modal lifecycle/focus handling, risky order/inventory operations use confirmation dialogs, and dashboard and operational query states include visible error/retry handling. Supporting option queries also expose errors and retry behavior.
+- **Verified implementation commits:** SF-11 is committed in `c55120e3da5a7cb6ca21a0de7d5e264b11536b39`; SF-12 is committed in `b048817286c3a4fc8a1618d31b4bc6db413d7504`.
+- **Remaining closeout work:** SF-14 now requires documentation synchronization and final closeout, including documentation batches later than this one. Completed UI/source cleanup findings must not be reopened without new evidence.
+- **Status:** **In Progress** — no completed UI or source cleanup finding is reopened; this status remains until the complete documentation closeout is finished and validated.
 
 ---
 
@@ -177,29 +183,25 @@ The following observations were identified during the subsequent source review. 
 
 ### B. Refresh-Session Hardening
 
-- **Observation:** Refresh tokens are rotated, but the reviewed implementation does not establish reuse detection that revokes a session when an already-rotated token is presented again.
-- **Observation:** The refresh lifetime is sliding. No separate absolute session lifetime was established in the reviewed flow.
-- **Observation:** No scheduled or explicit expired-session cleanup workflow was established by the reviewed source.
-- **Frontend consideration:** Access and refresh tokens are stored in `sessionStorage`. This makes them accessible to JavaScript executing in the application origin; an XSS vulnerability could therefore expose them.
-- **Enumeration consideration:** Registration returns a distinct conflict response for an already-registered email address.
-- **Risk:** A stolen old refresh token may be rejected without invalidating the active token family; sessions may remain refreshable longer than intended; and token exposure or account enumeration may increase attack opportunities.
-- **Required decisions:** Define refresh-token reuse response, absolute session lifetime, expired-session cleanup, browser token storage strategy, and registration response/rate-limiting policy.
-- **Relationship to existing work:** SF-04 and SF-05 address session restoration and refresh/retry error propagation. They do not establish all the additional security controls listed here.
-- **Status:** **Open — security policy and implementation review required.**
+- **Implemented controls:** Access tokens have a 15-minute lifetime. Refresh tokens are cryptographically generated and only SHA-256 hashes are stored in PostgreSQL. Rotation is atomic and one-time; successful refresh extends a 30-day idle lifetime and sessions have a 90-day absolute lifetime.
+- **Reuse and logout behavior:** Reuse of a consumed refresh token revokes only its corresponding session. Unknown refresh tokens do not revoke unrelated sessions. Logout idempotently revokes the current session.
+- **Evidence:** [auth-session repository](../src/repositories/auth-session.repositories.ts), [authentication service](../src/services/auth.service.ts), [refresh-token utility](../src/utils/refresh-token.ts), and [JWT utility](../src/utils/jwt.ts). The implementation is committed in `bc7fe48aa186988e946fc1620e671e42ec75c612`.
+- **Cleanup command:** `npm run auth-sessions:cleanup` executes the compiled script under `dist/scripts/cleanup-auth-sessions.js`; run `npm run build` before invoking it when the compiled output is not current. It defaults to dry-run; deletion requires `--execute`. The default batch size is 100, with a default maximum of 10 batches; the maximum batch size is 250 and the maximum invocation size is 1000 batches. Unrevoked expired sessions become eligible after 30 days beyond effective expiry, while revoked sessions become eligible after 90 days from revocation. Refresh-token history is removed by foreign-key cascade.
+- **Residual risks:** Frontend tokens remain in JavaScript-accessible `sessionStorage`, public registration can reveal duplicate-email existence through a distinct conflict response, the default rate-limit store is in-memory and requires a shared store for multiple application instances, and the cleanup command has no scheduled job in the repository.
+- **Status:** **Open — residual browser-storage, enumeration, distributed-rate-limit, and scheduling risks remain; refresh-session hardening itself is implemented.**
 
 ### C. Transaction Error Preservation
 
-- **Observation:** Transaction handling is implemented in multiple services with repeated begin/commit/rollback blocks. The reviewed order-service rollback path does not consistently preserve the original operation error if rollback itself fails.
-- **Risk:** A rollback failure may obscure the original business/database error, making diagnosis less reliable.
-- **Potential improvement:** Introduce a shared transaction helper only if it preserves the current transaction semantics, lock order, and error propagation.
-- **Status:** **Open — technical debt; no broad refactor approved.**
+- **Resolved defect:** The reviewed `src/services/order.service.ts` separately handles rollback failure and rethrows the original operation error, so a rollback failure no longer hides the original business or database error in this specific path.
+- **Evidence:** [order service](../src/services/order.service.ts).
+- **Remaining scope:** A reusable transaction helper remains optional technical debt. It is not claimed to exist, and no broad refactor or resolving commit is invented for this documentation-only update.
+- **Status:** **Resolved — original error preservation is implemented for the specific order-service rollback defect.**
 
 ### D. Duplicate Warehouse Locking Helper
 
-- **Observation:** `lockActiveWarehouse` logic appears in both inventory and order repositories.
-- **Risk:** Future changes to warehouse locking or active-state behavior could diverge between the two implementations.
-- **Potential improvement:** Consolidate the helper after confirming the repository boundaries and transaction-client requirements.
-- **Status:** **Open — maintainability improvement, not a confirmed runtime defect.**
+- **Resolved finding:** [warehouse repository](../src/repositories/warehouse.repositories.ts) centralizes `lockActiveWarehouse`. Inventory clearance uses the separate `lockWarehouseRegardlessOfStatus` helper.
+- **Semantics:** The helpers are not duplicates: `lockActiveWarehouse` preserves active-warehouse requirements, while `lockWarehouseRegardlessOfStatus` supports controlled clearance of an inactive warehouse.
+- **Status:** **Resolved — the original duplicate-helper finding is not a confirmed defect. No resolving commit is claimed.**
 
 ### E. Database Timeout Configuration
 
@@ -242,10 +244,43 @@ The following observations were identified during the subsequent source review. 
 - **CI evidence:** Run #48 succeeded for HEAD, including both quality jobs;
   see https://github.com/zeineddinbachtiar/Stockflow/actions/runs/48112213085.
 
-**Closeout classification:** No verified production dependency vulnerability
-or application regression is a release blocker. The development-tooling audit,
-single-role E2E scope, and existing business/security
-findings are non-blocking known or deferred items requiring separate scope.
+## Phase 7.6 Closeout Findings (14 December 2026)
+
+- **CI evidence:** GitHub Actions CI Run #55 succeeded; see
+  https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49320929491.
+- **Backend validation:** 181 integration tests passed and 0 failed.
+- **Frontend validation:** 35 test files and 317 tests passed with 0 failures.
+- **CI frontend coverage:** Statements 86.68%, branches 85.09%, functions
+  81.89%, and lines 88.23%.
+- **Production dependency audit:** The CI production audit with
+  `npm audit --omit=dev` reported zero vulnerabilities.
+- **CI jobs:** Both the Backend Quality, Tests and Docker Build job and the
+  Frontend Quality, Tests and Build job succeeded.
+- **CI scope:** The CI E2E job remains one ADMIN workflow; it does not constitute
+  a complete Sales/Warehouse role-based browser matrix.
+- **Docker validation:** The CI Docker Compose validation and API Docker image
+  build passed.
+- **Local dependency evidence:** Root and frontend full dependency audits
+  reported zero vulnerabilities after dependency updates.
+- **Local format evidence:** Tracked-file Prettier checks passed across 237
+  tracked files. Local root/frontend lint, typecheck, test typecheck, and build
+  passed in the recorded local run.
+- **Local frontend coverage:** The earlier local run reported 317 tests with
+  statements 86.68%, branches 84.88%, functions 81.89%, and lines 88.23%.
+  Local and CI coverage figures remain separate because their branch coverage
+  differs.
+- **Historical Docker evidence:** The 9 December validation confirmed Compose
+  configuration, API image build, healthy PostgreSQL/API containers, and HTTP
+  200 health/readiness responses without volume reset or destructive migration.
+
+**Closeout classification:** The dependency findings recorded on 9 December
+were accurate for that date. Dependency updates were committed in
+`2394f6c5b71397000b4f6be11260e610cb697242`; later local root and frontend full
+dependency audits reported zero vulnerabilities, and CI Run #55 confirmed zero
+vulnerabilities in the production dependency audit using
+`npm audit --omit=dev` (CI did not perform a full development-dependency
+audit). The single ADMIN E2E scope limitation and existing business/security
+follow-ups remain non-blocking items requiring separate scope.
 
 ## Register Maintenance Rules
 
