@@ -718,9 +718,9 @@ Workflow definition:
 .github/workflows/ci.yml
 ```
 
-The latest successful GitHub Actions validation is Run #55 for commit
-`87536f094c1596bbf108c26119a115393447041c` (`87536f0`):
-https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49320929491.
+The latest successful GitHub Actions validation is Run #56 for commit
+`146092f11541430ac896db0ebc87a9fd10b6ff2b` (`146092f`):
+https://github.com/zeineddinbachtiar/Stockflow/actions/runs/49761968143.
 Both quality jobs succeeded, including the Playwright browser E2E step in the
 backend/Docker job. The E2E coverage remains one ADMIN order-lifecycle smoke
 workflow, not a complete Sales/Warehouse role-based E2E matrix.
@@ -797,18 +797,22 @@ StockFlow has an established backend API, React frontend, relational database sc
 
 The project has also passed a local full-stack ADMIN order lifecycle E2E smoke workflow using a real browser, API, and PostgreSQL database.
 
-The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI run #55 passed.
+The current E2E scenario is intentionally focused and does not establish complete role-based browser coverage. Playwright E2E is included in the current CI workflow, and CI Run #56 passed.
 
-SF-13 category deactivation policy has been approved, recorded in
-`docs/DECISIONS.md`, and validated against the implementation and integration
-tests. The SF-13 decision record remains part of the uncommitted documentation
-closeout and is not committed. SF-14 implementation cleanup findings have been
-addressed or reconciled. Remaining work is final cross-document review,
-documentation validation and commit, followed by post-commit CI verification.
-SF-09, SF-10, SF-11, and SF-12 are committed. Security follow-ups, including
-user access governance and customer ownership boundaries, remain outstanding.
-E2E currently covers one ADMIN workflow, not a complete role-based matrix.
-Phase 7.5 and Phase 7.6 remain in progress.
+The latest committed documentation baseline is
+`146092f11541430ac896db0ebc87a9fd10b6ff2b`
+(`docs: update project status and documentation`). SF-13 is **Committed**:
+the approved category policy is recorded in `docs/DECISIONS.md` in that commit,
+and its implementation and integration tests were committed in
+`56ada96e8fb7c76fd04efbbd1ac0fb2305e1ecb4`. The SF-14 implementation cleanup
+findings have been addressed or reconciled, but this follow-up consistency
+review found outdated cross-document references. SF-14 remains **In Progress**
+until these corrections are validated and committed; Run #56 verifies the
+previous documentation baseline, not this follow-up correction. SF-09 through
+SF-13 are committed. Security follow-ups, including user access governance and
+customer ownership boundaries, remain outstanding. E2E currently covers one
+ADMIN workflow, not a complete role-based matrix. Phase 7.5 and Phase 7.6
+remain in progress.
 
 Project progress and evidence are tracked in:
 
