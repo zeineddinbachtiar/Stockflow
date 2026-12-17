@@ -9,6 +9,7 @@ export const pool = new Pool({
   database: env.DB_NAME,
   user: env.DB_USER,
   password: env.DB_PASSWORD,
+  ...(env.DB_SSL ? { ssl: { rejectUnauthorized: true } } : {}),
 
   // Connection pool configuration
   max: 10,

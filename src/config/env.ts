@@ -22,6 +22,11 @@ const envSchema = z.object({
 
   DB_HOST: z.string().default("localhost"),
 
+  DB_SSL: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+
   DB_PORT: z.coerce.number().int().positive().default(5432),
 
   DB_NAME: z.string().min(1),

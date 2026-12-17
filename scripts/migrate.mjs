@@ -43,6 +43,9 @@ const client = new Client({
   database: process.env.DB_NAME,
   user: process.env.DB_MIGRATION_USER,
   password: process.env.DB_MIGRATION_PASSWORD,
+  ...(process.env.DB_SSL === "true"
+    ? { ssl: { rejectUnauthorized: true } }
+    : {}),
   connectionTimeoutMillis: 5_000,
   application_name: "stockflow-db-migrate",
 });
