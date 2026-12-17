@@ -6,7 +6,7 @@ import { getSafeErrorMetadata, logger } from "./utils/logger";
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 // Start HTTP server.
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, "0.0.0.0", () => {
   logger.info("StockFlow API started.", {
     environment: env.NODE_ENV,
     port: env.PORT,
