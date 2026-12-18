@@ -1,3 +1,19 @@
+## Live Demo
+
+**Application:** `https://stockflow-management.vercel.app`
+
+**API Documentation:** `https://stockflow-api-ruby.vercel.app/api/v1/docs`
+
+### Demo Credentials
+
+| Field | Value |
+|---|---|
+| Role | `SALES_STAFF` |
+| Email | `sales@stockflow.local` |
+| Password | `Stockflow1234` |
+
+> **Demo environment:** This is a shared Sales Staff account intended for portfolio evaluation. Demo data may be modified by other visitors. Please do not enter real personal, confidential, or sensitive information.
+
 # StockFlow
 
 **Inventory & Order Management Application**
